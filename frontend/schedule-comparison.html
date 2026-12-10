@@ -1,0 +1,1637 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>График Interstate | Schedule</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #19232e;
+      --muted: #526174;
+      --line: #d4dce5;
+      --subtle: #e6ebf1;
+      --canvas: #f4f6f9;
+      --teal: #007a78;
+      --amber: #825006;
+      --white: #fff;
+      --label: 224px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+    button, select, input { font: inherit; color: inherit; }
+    [hidden] { display: none !important; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+    .shell { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 55px; padding: 8px 26px; color: #fff; background: #232a33; }
+    .brand { font-size: 22px; font-weight: 700; }
+    .demo { color: #dbe5ef; font-size: 13px; }
+    .shell-tools { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; justify-content: flex-end; }
+    .language-switch { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid #8292a3; border-radius: 5px; }
+    .language-switch button { min-width: 34px; min-height: 30px; padding: 2px 5px; border: 0; border-radius: 3px; color: #fff; background: transparent; }
+    .language-switch button[aria-pressed="true"] { color: var(--ink); background: #fff; font-weight: 700; }
+    .language-switch button:focus-visible { outline-color: #fff; }
+    main { max-width: 1800px; margin-inline: auto; padding: 23px 24px 28px; }
+    h1 { margin: 0 0 5px; font-size: 27px; line-height: 1.2; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0 12px; border-bottom: 1px solid #b9c6d2; }
+    .tab { min-height: 46px; padding: 7px 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 650; }
+    .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--teal); }
+    .filters, .period, .summary, .legend { display: flex; flex-wrap: wrap; align-items: center; }
+    .filters { gap: 9px 14px; margin-top: 16px; }
+    .period { gap: 6px; }
+    .control, select, input { min-height: 38px; padding: 6px 10px; border: 1px solid #b9c6d2; border-radius: 5px; background: var(--white); }
+    .control:hover { background: #eaf4f4; }
+    .control.primary { background: #006c68; color: #fff; border-color: #006c68; }
+    .control.primary:hover { background: #005957; }
+    .icon-button { display: inline-grid; place-items: center; width: 38px; padding: 0; }
+    .icon-button svg { width: 18px; height: 18px; display: block; }
+    .period-label { min-width: 148px; text-align: center; font-variant-numeric: tabular-nums; }
+    .summary { gap: 6px 16px; color: var(--muted); margin: 12px 0 14px; }
+    .summary b { color: var(--ink); }
+    .summary span + span { border-inline-start: 1px solid #bac7d2; padding-inline-start: 16px; }
+    .month-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; padding-block: 8px; border-top: 1px solid var(--line); color: var(--muted); }
+    .month-summary h2 { margin: 0; font-size: 14px; color: var(--ink); }
+    .month-summary dl { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
+    .month-summary dl > div { display: inline-flex; gap: 5px; }
+    .month-summary dd { margin: 0; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .chart { position: relative; max-height: min(70vh, 730px); overflow: auto; border: 1px solid #bcc9d5; border-radius: 6px; background: var(--white); }
+    .grid { width: 100%; min-width: calc(var(--label) + var(--days) * 62px); }
+    .grid.month { min-width: calc(var(--label) + var(--days) * 46px); }
+    .row { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); border-bottom: 1px solid var(--line); }
+    .row:last-child { border-bottom: 0; }
+    .row-head { position: sticky; top: 0; z-index: 3; background: #eef2f6; color: #334457; font-weight: 650; }
+    .label { position: sticky; left: 0; z-index: 2; min-width: 0; padding: 7px 11px; border-inline-end: 1px solid #c3cfdb; background: var(--white); }
+    .row-head .label, .group .label { background: inherit; display: flex; align-items: center; gap: 8px; }
+    .label-main { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; font-weight: 650; }
+    .label-sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .label-sub.warning { color: var(--amber); font-weight: 650; }
+    .trip-name { padding: 0; background: none; border: 0; font-weight: 700; color: #154363; }
+    .trip-name:hover { text-decoration: underline; }
+    .group { min-height: 32px; background: #e8edf3; font-weight: 700; }
+    .group .label { overflow-wrap: anywhere; }
+    .row.selected .label { background: #edf8f7; }
+    .days, .track { display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); }
+    .day { display: grid; place-content: center; min-height: 46px; text-align: center; border-inline-end: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .day time { font-size: 13px; }
+    .day span { color: var(--muted); font-weight: 400; font-size: 11px; }
+    .day.weekend, .day-background.weekend { background: #f4f6f9; }
+    .track { position: relative; align-items: center; isolation: isolate; min-height: 48px; grid-auto-rows: minmax(36px, auto); padding-block: 5px; }
+    .day-background { position: absolute; inset-block: 0; left: calc(100% * var(--index) / var(--days)); width: calc(100% / var(--days)); border-inline-end: 1px solid var(--subtle); z-index: -1; }
+    .mark { grid-column: var(--from) / var(--to); grid-row: var(--lane); z-index: 1; min-width: 0; min-height: 29px; margin-inline: 2px; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; background: var(--fill); color: var(--mark-ink); font-size: 12px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mark:hover, .mark[aria-pressed="true"] { border-color: currentColor; }
+    .mark:focus-visible { outline-offset: -2px; }
+    .fleet { --fill: #dce6f0; --mark-ink: #263e56; }
+    .fleet-return { --fill: #d4efe7; --mark-ink: #155b4d; }
+    .fleet-external { --fill: #ece3f4; --mark-ink: #53376b; }
+    .fleet-unassigned { --fill: #faebcc; --mark-ink: #754900; }
+    .mark.context { background: #f0f2f5; color: #526174; border-style: dashed; border-color: #b6c1ce; }
+    .mark.fleet-bar { display: grid; grid-template-columns: 12px minmax(0, 1fr) 12px; align-items: center; gap: 3px; padding-inline: 6px; }
+    .fleet-label { grid-column: 2; grid-row: 1; overflow: hidden; text-overflow: ellipsis; }
+    .endpoint { display: inline-block; width: 9px; height: 9px; flex: none; }
+    .fleet-bar .endpoint { grid-row: 1; justify-self: center; }
+    .endpoint-start { grid-column: 1; border-radius: 50%; background: #185a9e; }
+    .endpoint-end { grid-column: 3; border-radius: 1px; background: #086449; transform: rotate(45deg); }
+    .trip-row .label { padding-block: 5px; }
+    .trip-row .track { padding-block: 3px; }
+    .trip-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+    .trip-meta span { min-width: 0; }
+    .trip-meta .trip-meta-item { white-space: nowrap; }
+    .trip-gantt { position: relative; grid-column: var(--from) / var(--to); grid-row: 1; height: 42px; min-width: 0; padding: 0; border: 0; border-radius: 4px; background: transparent; }
+    .trip-gantt:focus-visible { outline-offset: -2px; }
+    .trip-plan-band { position: absolute; left: calc(var(--left) + 2px); right: calc(var(--right) + 2px); top: 50%; height: 20px; transform: translateY(-50%); border: 1px solid #93abc3; border-radius: 4px; background: #dce8f4; }
+    .trip-gantt:hover .trip-plan-band, .trip-gantt[aria-pressed="true"] .trip-plan-band { border-color: #185a9e; background: #cfe1f3; }
+    .trip-gantt-point { position: absolute; z-index: 1; top: var(--point-top, 50%); left: var(--point); translate: -50% -50%; }
+    .eta-line { position: absolute; left: var(--line-start); right: var(--line-end); top: var(--point-top, 50%); border-top: 2px dashed #8a530c; }
+    .eta-line.early, .eta-point.early { --point-top: calc(50% - 14px); }
+    .eta-line.early.has-plan::after { content: ""; position: absolute; top: 0; right: 0; height: 12px; border-right: 2px dashed #8a530c; }
+    .eta-point { width: 12px; height: 12px; border: 2px solid #8a530c; border-radius: 50%; background: #fff; }
+    .actual-point { display: inline-grid; place-items: center; width: 14px; height: 14px; flex: none; border-radius: 3px; color: #fff; background: #593b83; }
+    .actual-point svg { width: 11px; height: 11px; }
+    .trip-gantt-point.actual-point { --point-top: calc(50% + 14px); }
+    .fleet-actual-cell { grid-column: var(--column); grid-row: var(--lane); align-self: end; justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; width: 42px; z-index: 2; }
+    .fleet-actual-button { display: grid; place-items: center; width: 21px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; }
+    .fleet-actual-button:hover { background: #e9e0f5; }
+    .fleet-actual-button:focus-visible { outline-offset: -2px; }
+    .fleet-actual-button.context .actual-point { background: #526174; }
+    .fleet-bar.has-actual-cell, .turnaround-marker.has-actual-cell { align-self: start; margin-top: 3.5px; }
+    .swatch.trip-plan { background: #dce8f4; border: 1px solid #93abc3; }
+    .legend-eta { display: inline-flex; align-items: center; }
+    .legend-eta::before { content: ""; width: 12px; border-top: 2px dashed #8a530c; }
+    .fleet-bar.join-start { margin-inline-start: calc(50% / var(--span) + 2px); }
+    .fleet-bar.join-end { margin-inline-end: calc(50% / var(--span) + 2px); }
+    .turnaround-icon { display: inline-grid; place-items: center; width: 29px; height: 29px; flex: none; padding: 0; border: 1px solid #27645e; border-radius: 5px; color: #155b4d; background: #fff; }
+    .turnaround-icon svg { width: 17px; height: 17px; }
+    .turnaround-marker { grid-column: var(--column); grid-row: var(--lane); justify-self: center; z-index: 2; }
+    .turnaround-marker:hover { background: #eaf4f4; }
+    .turnaround-marker.risk { border-color: var(--amber); color: var(--amber); background: #fff1d8; }
+    .legend .turnaround-icon { width: 22px; height: 22px; }
+    .legend .turnaround-icon svg { width: 14px; height: 14px; }
+    .legend { gap: 5px 14px; margin-top: 13px; color: var(--muted); font-size: 12px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 17px; height: 11px; background: var(--fill); border-radius: 2px; }
+    .swatch.context { background: #f0f2f5; border: 1px dashed #8998a9; }
+    .empty { margin: 0; padding: 24px 12px; color: var(--muted); }
+    dialog { width: min(460px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; border: 1px solid #b9c6d2; border-radius: 8px; color: var(--ink); background: #fff; }
+    #trip-details { width: min(550px, calc(100% - 24px)); }
+    dialog::backdrop { background: rgb(22 33 47 / 36%); }
+    .detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 15px 16px; border-bottom: 1px solid var(--line); }
+    .detail-head > div { min-width: 0; overflow-wrap: anywhere; }
+    .detail-head h2 { margin: 0; font-size: 19px; }
+    .detail-head p { margin: 4px 0 0; color: var(--muted); }
+    .detail-body { padding: 12px 16px 16px; }
+    .detail-body p { margin: 0 0 10px; overflow-wrap: anywhere; }
+    .detail-dates { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
+    .detail-dates th, .detail-dates td { padding: 8px 4px; border-bottom: 1px solid var(--subtle); vertical-align: top; }
+    .detail-dates thead { background: #eef2f6; }
+    .detail-dates time { white-space: nowrap; }
+    .detail-late { display: block; color: var(--amber); font-weight: 650; }
+    .detail-assignment { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; }
+    .detail-status { color: #155b4d; font-weight: 650; }
+    .turnaround-legs { display: grid; gap: 0; margin: 0; }
+    .turnaround-legs > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--subtle); }
+    .turnaround-legs dd { margin: 0; font-weight: 650; text-align: end; overflow-wrap: anywhere; }
+    .turnaround-legs button { text-align: end; }
+    .detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .detail-actions [aria-expanded="true"] { border-color: var(--teal); background: #eaf4f4; }
+    .detail-actions :disabled { opacity: .6; cursor: default; }
+    #detail-action-form { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+    #detail-body .detail-reason { margin: 7px 0 0; }
+    #detail-feedback:not(:empty) { margin-top: 12px; color: #155b4d; }
+    .registry-head, .form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .registry-head { margin-bottom: 10px; }
+    .registry-head h2 { margin: 0; font-size: 17px; }
+    .registry-scroll { overflow: auto; border: 1px solid #bcc9d5; border-radius: 6px; background: var(--white); }
+    .registry { width: 100%; min-width: 570px; border-collapse: collapse; text-align: left; }
+    .registry th, .registry td { padding: 8px 11px; border-bottom: 1px solid var(--subtle); vertical-align: top; overflow-wrap: anywhere; }
+    .registry th { background: #eef2f6; }
+    .registry tr:last-child td { border-bottom: 0; }
+    .registry tr.selected { background: #edf8f7; }
+    .registry td:nth-child(3), .registry td:nth-child(4) { white-space: nowrap; }
+    .reference-page { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px 32px; margin-top: 18px; align-items: start; }
+    .reference-page > section { min-width: 0; }
+    .reference-page h2 { margin: 0 0 10px; font-size: 19px; }
+    .reference-page h3 { margin: 0 0 4px; font-size: 15px; }
+    .reference-page p { margin: 0 0 9px; color: var(--muted); overflow-wrap: anywhere; }
+    .reference-page article { padding: 11px 0 4px; border-top: 1px solid var(--line); }
+    .ba-section + .ba-section { margin-top: 20px; }
+    .ba-section > h3 { margin-bottom: 8px; }
+    .ba-section article h4 { margin: 0 0 4px; font-size: 14px; }
+    .ba-section ul { margin: 0 0 9px; padding-inline-start: 20px; color: var(--muted); overflow-wrap: anywhere; }
+    .ba-section li + li { margin-top: 4px; }
+    .reference-table { width: 100%; border-collapse: collapse; text-align: left; background: var(--white); }
+    .reference-table th, .reference-table td { padding: 7px 9px; border-bottom: 1px solid var(--subtle); vertical-align: top; overflow-wrap: anywhere; }
+    .reference-table thead th { background: #eef2f6; }
+    .reference-table tbody th { text-align: start; }
+    .reference-table tbody tr:last-child > * { border-bottom: 0; }
+    .reference-data { margin-top: 16px; }
+    .reference-data details { border-bottom: 1px solid var(--line); }
+    .reference-data summary { padding: 8px 2px; cursor: pointer; font-weight: 650; }
+    .reference-data table { margin-bottom: 8px; }
+    .trip-form, .trip-form label, .form-columns { display: grid; gap: 10px; }
+    .trip-form label { gap: 4px; font-weight: 650; }
+    .trip-form :is(select, input) { width: 100%; min-width: 0; font-weight: 400; }
+    .form-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .form-actions { justify-content: flex-end; }
+    .form-error { color: #9b2830; }
+    #save-status { margin: 7px 0 0; color: var(--muted); }
+    #save-status:empty { display: none; }
+    @media (max-width: 660px) {
+      :root { --label: 145px; }
+      .shell { padding-inline: 12px; }
+      main { padding: 16px 12px 20px; }
+      h1 { font-size: 23px; }
+      .label { padding-inline: 7px; }
+      .filters { gap: 7px; }
+      .filters select { max-width: 100%; }
+      .chart { max-height: 68vh; }
+      .reference-page { grid-template-columns: minmax(0, 1fr); }
+      .reference-table th, .reference-table td { padding-inline: 6px; }
+    }
+    @media (max-width: 420px) {
+      .form-columns { grid-template-columns: 1fr; }
+      .detail-dates { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="shell">
+    <span class="brand">Schedule</span>
+    <div class="shell-tools">
+      <span class="demo" data-text="demo">Демо-данные</span>
+      <div class="language-switch" role="group" data-label="language" aria-label="Язык">
+        <button type="button" data-language="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+        <button type="button" data-language="ru" lang="ru" aria-label="Русский" aria-pressed="true">RU</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <h1 data-text="heading">График Interstate</h1>
+    <div class="tabs" role="tablist" data-label="scheduleView" aria-label="Вид графика">
+      <button class="tab" id="trucks-tab" role="tab" aria-selected="true" aria-controls="schedule-panel" data-view="trucks" data-text="byTruck" type="button">По тракам</button>
+      <button class="tab" id="trips-tab" role="tab" aria-selected="false" aria-controls="schedule-panel" data-view="trips" data-text="byTrip" type="button" tabindex="-1">По рейсам</button>
+      <button class="tab" id="registry-tab" role="tab" aria-selected="false" aria-controls="schedule-panel" data-view="registry" data-text="registry" type="button" tabindex="-1">Реестр рейсов</button>
+      <button class="tab" id="references-tab" role="tab" aria-selected="false" aria-controls="schedule-panel" data-view="references" data-text="referencesTab" type="button" tabindex="-1">Справочники и BA Notes</button>
+    </div>
+    <div class="filters" id="schedule-filters" role="group" data-label="filters" aria-label="Период и фильтры">
+      <div class="period">
+        <button id="previous-period" class="control icon-button" type="button" data-label="previous" aria-label="Предыдущий период" title="Предыдущий период"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <span id="period-label" class="period-label"></span>
+        <button id="next-period" class="control icon-button" type="button" data-label="next" aria-label="Следующий период" title="Следующий период"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+      <select id="window-size" data-label="period" aria-label="Длина периода">
+        <option value="month" data-text="month" selected>Месяц</option><option value="7" data-text="sevenDays">7 дней</option>
+        <option value="14" data-text="fourteenDays">14 дней</option><option value="28" data-text="twentyEightDays">28 дней</option>
+      </select>
+      <select id="route-filter" data-label="route" aria-label="Направление"><option value="">Все направления</option></select>
+      <select id="assignment-filter" data-label="assignment" aria-label="Назначение">
+        <option value="" data-text="allAssignments">Все назначения</option><option value="unassigned" data-text="noTruck">Без трака</option>
+        <option value="own" data-text="ownTruck">Свой трак</option><option value="external" data-text="hiredTruck">Наёмный трак</option>
+      </select>
+    </div>
+    <div class="summary" id="summary" role="status"></div>
+    <section class="month-summary" id="month-summary" aria-labelledby="month-summary-title">
+      <h2 id="month-summary-title"></h2>
+      <dl role="status">
+        <div><dt data-text="completedTrips">Завершено рейсов</dt><dd id="completed-count"></dd></div>
+        <div><dt data-text="onTimeArrivals">В срок</dt><dd id="on-time-count"></dd></div>
+        <div><dt data-text="earlyArrivals">Раньше</dt><dd id="early-count"></dd></div>
+        <div><dt data-text="lateArrivals">С опозданием</dt><dd id="late-count"></dd></div>
+      </dl>
+    </section>
+    <p id="save-status" role="status"></p>
+    <section id="schedule-panel" role="tabpanel" aria-labelledby="trucks-tab">
+      <div class="chart" id="chart" role="region" data-label="timeline" aria-label="Шкала расписания" tabindex="0"></div>
+      <div class="legend" id="legend" data-label="legend" aria-label="Условные обозначения"></div>
+      <div id="registry-panel" hidden>
+        <div class="registry-head"><h2 data-text="registry">Реестр рейсов</h2><button class="control primary" id="add-trip" data-text="addTrip" type="button">Добавить рейс</button></div>
+        <div class="registry-scroll" role="region" data-label="tripTable" aria-label="Таблица рейсов" tabindex="0">
+          <table class="registry" data-label="tripsInPeriod" aria-label="Рейсы за выбранный период">
+            <thead><tr><th scope="col" data-text="trip">Рейс</th><th scope="col" data-text="route">Направление</th><th scope="col" data-text="loadingDeparture">Загрузка и выезд</th><th scope="col" data-text="arrival">Прибытие</th><th scope="col" data-text="assignment">Назначение</th></tr></thead>
+            <tbody id="registry-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="reference-page" id="references-panel" hidden>
+        <section aria-labelledby="reference-title">
+          <h2 id="reference-title" data-text="platformReferences">Справочники платформы</h2>
+          <table class="reference-table" aria-labelledby="reference-title">
+            <thead><tr><th scope="col" data-text="reference">Справочник</th><th scope="col" data-text="platformFields">Поля на платформе</th><th scope="col" data-text="purpose">Назначение</th></tr></thead>
+            <tbody id="platform-refs"></tbody>
+          </table>
+          <div class="reference-data">
+            <h3 data-text="demoReferences">Данные в демо</h3>
+            <details open>
+              <summary data-text="routesReference">Маршруты</summary>
+              <table class="reference-table" data-label="routesReference" aria-label="Маршруты">
+                <thead><tr><th scope="col" data-text="referenceId">Код</th><th scope="col" data-text="shipper">Отправитель</th><th scope="col" data-text="consignee">Получатель</th></tr></thead>
+                <tbody id="reference-routes"></tbody>
+              </table>
+            </details>
+            <details>
+              <summary data-text="warehousesReference">Склады и точки</summary>
+              <table class="reference-table" data-label="warehousesReference" aria-label="Склады и точки">
+                <thead><tr><th scope="col" data-text="point">Точка</th><th scope="col" data-text="routeUse">Использование</th></tr></thead>
+                <tbody id="reference-points"></tbody>
+              </table>
+            </details>
+            <details>
+              <summary data-text="fleetReference">Траки</summary>
+              <table class="reference-table" data-label="fleetReference" aria-label="Траки">
+                <thead><tr><th scope="col" data-text="referenceId">Код</th><th scope="col" data-text="truck">Трак</th><th scope="col" data-text="ownership">Тип</th><th scope="col" data-text="carrier">Перевозчик</th></tr></thead>
+                <tbody id="reference-trucks"></tbody>
+              </table>
+            </details>
+            <details>
+              <summary data-text="carriersReference">Перевозчики</summary>
+              <table class="reference-table" data-label="carriersReference" aria-label="Перевозчики">
+                <thead><tr><th scope="col" data-text="carrier">Перевозчик</th><th scope="col" data-text="fleetReference">Траки</th></tr></thead>
+                <tbody id="reference-carriers"></tbody>
+              </table>
+            </details>
+          </div>
+        </section>
+        <section aria-labelledby="ba-title">
+          <h2 id="ba-title">BA Notes</h2>
+          <section class="ba-section" aria-labelledby="ba-demo-title">
+            <h3 id="ba-demo-title" data-text="baDemoTitle">Уже работает в демо</h3>
+            <div id="ba-demo"></div>
+          </section>
+          <section class="ba-section" aria-labelledby="ba-platform-title">
+            <h3 id="ba-platform-title" data-text="baPlatformTitle">Требования к платформе</h3>
+            <div id="ba-platform"></div>
+          </section>
+        </section>
+      </div>
+    </section>
+  </main>
+  <dialog id="trip-details" aria-labelledby="detail-title">
+    <div class="detail-head">
+      <div><h2 id="detail-title"></h2><p id="detail-route"></p></div>
+      <form method="dialog"><button class="control icon-button" type="submit" data-label="closeDetails" aria-label="Закрыть детали" title="Закрыть детали"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+    </div>
+    <div class="detail-body">
+      <div id="detail-body"></div>
+      <div class="detail-actions" id="detail-actions" role="group" data-label="tripActions" aria-label="Действия с рейсом"></div>
+      <form class="trip-form" id="detail-action-form" data-label="editTrip" aria-label="Изменение рейса" hidden>
+        <label id="detail-truck-field" hidden><span data-text="truck">Трак</span><select name="truck"></select></label>
+        <label id="detail-date-field" hidden><span id="detail-action-label"></span><input name="date" type="date"></label>
+        <label id="detail-reason-field" hidden><span data-text="delayReason">Причина отклонения</span><input name="reason" maxlength="200"></label>
+        <p id="detail-error" class="form-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button class="control" id="detail-cancel" data-text="cancel" type="button">Отмена</button>
+          <button class="control primary" data-text="save" type="submit">Сохранить</button>
+        </div>
+      </form>
+      <div id="detail-feedback" role="status"></div>
+    </div>
+  </dialog>
+  <dialog id="turnaround-details" aria-labelledby="turnaround-title">
+    <div class="detail-head">
+      <div><h2 id="turnaround-title" data-text="turnaround">Оборот в тот же день</h2><p id="turnaround-date"></p></div>
+      <form method="dialog"><button class="control icon-button" type="submit" data-label="closeTurnaround" aria-label="Закрыть оборот" title="Закрыть оборот"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+    </div>
+    <div id="turnaround-body" class="detail-body"></div>
+  </dialog>
+  <dialog id="add-trip-dialog" aria-labelledby="add-trip-title">
+    <div class="detail-head"><h2 id="add-trip-title" data-text="newTrip">Новый рейс Interstate</h2></div>
+    <form class="detail-body trip-form" id="add-trip-form">
+      <div class="form-columns">
+        <label><span data-text="shipper">Отправитель</span><input name="origin" list="route-points" maxlength="80" required autofocus></label>
+        <label><span data-text="consignee">Получатель</span><input name="destination" list="route-points" maxlength="80" required></label>
+      </div>
+      <datalist id="route-points"></datalist>
+      <div class="form-columns">
+        <label><span data-text="loadingDeparture">Загрузка и выезд</span><input type="date" name="departure" required></label>
+        <label><span data-text="arrival">Прибытие</span><input type="date" name="arrival" required></label>
+      </div>
+      <label><span id="add-trip-assignment-label" data-text="assignment">Назначение</span><select name="assignment" aria-labelledby="add-trip-assignment-label">
+        <option value="" data-text="unassigned">Без назначения</option>
+        <option value="carrier" data-text="carrierOnly">Перевозчик подтверждён, трак неизвестен</option>
+      </select></label>
+      <label id="carrier-field" hidden><span data-text="carrier">Перевозчик</span><input name="carrier" maxlength="80" disabled></label>
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+      <div class="form-actions">
+        <button class="control" id="cancel-trip" data-text="cancel" type="button">Отмена</button>
+        <button class="control primary" data-text="saveTrip" type="submit">Сохранить рейс</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    (() => {
+      "use strict";
+
+      const translations = {
+        title: ["График Interstate | Schedule", "Interstate Schedule"],
+        heading: ["График Interstate", "Interstate Schedule"],
+        language: ["Язык", "Language"],
+        demo: ["Демо-данные", "Demo data"],
+        byTruck: ["По тракам", "By Truck"],
+        byTrip: ["По рейсам", "By Trip"],
+        registry: ["Реестр рейсов", "Trip Register"],
+        referencesTab: ["Справочники и BA Notes", "References & BA Notes"],
+        platformReferences: ["Справочники платформы", "Platform references"],
+        reference: ["Справочник", "Reference"],
+        platformFields: ["Поля на платформе", "Platform fields"],
+        purpose: ["Назначение", "Purpose"],
+        demoReferences: ["Данные в демо", "Demo reference data"],
+        routesReference: ["Маршруты", "Routes"],
+        warehousesReference: ["Склады и точки", "Warehouses and locations"],
+        fleetReference: ["Траки", "Trucks"],
+        carriersReference: ["Перевозчики", "Carriers"],
+        referenceId: ["Код", "Code"],
+        point: ["Точка", "Location"],
+        routeUse: ["Использование", "Used as"],
+        ownership: ["Тип", "Type"],
+        noIdentifiedTruck: ["Трак не указан", "No identified truck"],
+        planningRules: ["Правила планирования", "Planning rules"],
+        warehouseCalendars: ["Календари складов", "Warehouse calendars"],
+        movementMilestones: ["Этапы рейса", "Trip milestones"],
+        refWarehouseFields: ["ID, название, адрес, часовой пояс, активность", "ID, name, address, time zone, active status"],
+        refWarehouseUse: ["Выбор склада отправления и приёма. Совпадение ID подтверждает одну точку для оборота.", "Select shipping and receiving warehouses. Matching IDs identify the same turnaround location."],
+        refRouteFields: ["ID, склад отправления, склад приёма, активность", "ID, origin warehouse, destination warehouse, active status"],
+        refRouteUse: ["Группировка рейсов. Обратный маршрут хранится отдельно.", "Group trips. Return routes are separate records."],
+        refFleetFields: ["ID, номер трака, свой или наёмный, перевозчик, активность", "ID, truck number, company or hired, carrier, active status"],
+        refFleetUse: ["Назначение и контроль занятости конкретной машины.", "Assign and check availability of a specific truck."],
+        refCarrierFields: ["ID, название, контакт диспетчера, активность", "ID, name, dispatcher contact, active status"],
+        refCarrierUse: ["Перевозчика можно подтвердить до того, как известен трак.", "Confirm a carrier before its truck is known."],
+        refRuleFields: ["Маршрут, дни отправления, плановый транзит, период действия", "Route, departure days, planned transit, effective dates"],
+        refRuleUse: ["Заполнять плановые даты типовых рейсов. В демо рейсы добавляются вручную.", "Prefill planned dates for recurring trips. Demo trips are added manually."],
+        refCalendarFields: ["Склад, рабочие часы, праздники и исключения", "Warehouse, operating hours, holidays and exceptions"],
+        refCalendarUse: ["Проверять доступность склада и окно для оборота. Демо не проверяет часы работы.", "Check warehouse availability and turnaround windows. The demo does not check operating hours."],
+        refMilestoneFields: ["Код, название, порядок: погрузка, выезд, прибытие, выгрузка", "Code, label and order: loading, departure, arrival, unloading"],
+        refMilestoneUse: ["Единые коды для дат и маркеров. В демо погрузка и выезд происходят в один день.", "Use consistent milestone codes for dates and markers. Loading and departure share one day in the demo."],
+        baViewsTitle: ["Два графика, один план", "Two views, one schedule"],
+        baViewsBody: ["«По тракам» показывает занятость машин и стыки рейсов. «По рейсам» показывает план и отклонения. Обе шкалы строятся из рейсов и их событий. Ячейки календаря не являются источником данных.", "By Truck shows truck assignments and turnarounds. By Trip shows the plan and deviations. Both timelines are derived from trips and their events. Calendar cells are not the source of truth."],
+        baTripTitle: ["Создание и назначение рейса", "Creating and assigning trips"],
+        baTripBody: ["В реестре задаются отправитель, получатель и даты. Трак можно назначить позже; подтверждённый перевозчик не означает, что машина известна. Консолидация грузов и промежуточные остановки не входят в работу Interstate.", "In the register, select the shipper, consignee and dates. A truck can be assigned later; a confirmed carrier does not mean the truck is known. Freight consolidation and intermediate stops are outside Interstate's scope."],
+        baDatesTitle: ["План, прогноз и факт", "Plan, ETA and actuals"],
+        baDatesBody: ["Отметки выезда, ETA и прибытия не меняют плановые даты. Отклонение позже плана требует причины. Плановое прибытие, прогноз и факт видны на графике «По рейсам» отдельными маркерами.", "Departure, ETA and actual arrival updates do not change planned dates. A later date requires a reason. Planned arrival, ETA and actual arrival have separate markers in By Trip."],
+        baTurnTitle: ["Оборот в тот же день", "Same-day turnaround"],
+        baTurnBody: ["График показывает стык, если совпадают трак, точка и календарная дата. Если входящий рейс прибывает после даты выезда следующего, появляется предупреждение. Совпадение дат не подтверждает, что склад успеет выгрузить и загрузить трак.", "The timeline shows a turnaround when truck, location and calendar date match. It warns if the inbound trip arrives after the next departure date. Matching dates do not confirm that the warehouse has enough time to unload and reload the truck."],
+        baMonthTitle: ["Итоги месяца", "Monthly totals"],
+        baMonthBody: ["Завершённый рейс учитывается по месяцу фактического прибытия. Категория определяется сравнением факта с плановой датой. Итоги охватывают весь месяц независимо от фильтров графика.", "Completed trips count toward the month of actual arrival. The category comes from comparing actual and planned dates. Totals cover the whole month regardless of schedule filters."],
+        baDemoTitle: ["Уже работает в демо", "Working in the demo"],
+        baPlatformTitle: ["Требования к платформе", "Platform requirements"],
+        baScopeTitle: ["Ограничения демо", "Demo limitations"],
+        baScopeBody: ["Изменения хранятся только в браузере. Справочники доступны для просмотра. Оборот проверяется по тексту точки и календарному дню; общих справочников, рабочих окон, прав доступа и журнала изменений в этом HTML нет.", "Changes are stored in the browser only. References are read-only. Turnarounds are matched by location text and calendar day; this HTML does not provide shared references, operating-window checks, access controls or change history."],
+        baFieldsTitle: ["1. Обязательные поля", "1. Required fields"],
+        baFieldsTrip: ["Рейс: уникальный номер, маршрут с двумя складами, плановые даты загрузки, выезда и прибытия. Трак и перевозчик могут быть не назначены. При подтверждении перевозчика его ID обязателен.", "Trip: unique trip number, a route linking two warehouses, and planned loading, departure and arrival dates. Truck and carrier may be unassigned. A carrier ID is required when confirming a carrier."],
+        baFieldsEvents: ["Событие: рейс, тип этапа, склад для складских операций и плановая дата. Прогноз и факт хранятся отдельно от плана. Факт выезда и прибытия обязателен только при подтверждении соответствующего этапа.", "Milestone: trip, milestone type, warehouse for on-site operations and planned date. ETA and actual dates are stored separately from plan. An actual departure or arrival date is required only when confirming that milestone."],
+        baFieldsChanges: ["Дата позже плана требует причины. Каждое изменение назначения, ETA или факта фиксирует автора, время и значения до и после. Статус рейса определяется по подтверждённым событиям.", "A date later than plan requires a reason. Every assignment, ETA or actual-date change records who changed it, when, and the before and after values. Trip status is derived from confirmed milestones."],
+        baLinksTitle: ["2. Связи между данными", "2. Data relationships"],
+        baLinksTrip: ["Два склада → один направленный маршрут; один маршрут → много рейсов; один рейс → много событий. Обратный рейс имеет отдельный маршрут. Один склад можно использовать в нескольких маршрутах.", "Two warehouses form one directional route; one route has many trips; one trip has many milestones. A return trip has its own route. A warehouse can be used in multiple routes."],
+        baLinksFleet: ["Один перевозчик может предоставить несколько траков. Трак может выполнять разные рейсы. У рейса не более одного текущего назначения, а прошлые назначения остаются в истории. Подтверждённый перевозчик может быть указан без трака.", "A carrier can provide several trucks. A truck can serve different trips. A trip has at most one current truck assignment, with previous assignments retained in history. A confirmed carrier can be recorded without a truck."],
+        baLinksRules: ["Правила планирования связаны с маршрутом, рабочие окна и праздники со складом. Оборот связывает входящий и исходящий рейсы по ID трака и склада. Графики вычисляются из этих записей; ячейки не хранятся.", "Planning rules belong to a route; operating windows and holidays belong to a warehouse. A turnaround links inbound and outbound trips by truck and warehouse IDs. Timelines are derived from these records; calendar cells are not stored."],
+        baChecksTitle: ["3. Проверки при сохранении", "3. Save validations"],
+        baChecksRefs: ["Отклонять неизвестные ссылки, неактивные значения для новых назначений, одинаковые склады отправления и приёма и дубли этапов одного рейса. Исторические рейсы с деактивированными записями остаются доступны.", "Reject unknown references, inactive values in new assignments, identical origin and destination warehouses, and duplicate milestones on the same trip. Historical trips using deactivated records remain accessible."],
+        baChecksDates: ["Погрузка и выезд планируются на один день в часовом поясе склада отправления. Прибытие не раньше выезда; факт прибытия нельзя подтвердить без подтверждённого выезда. ETA нельзя менять после закрытия рейса. При дате позже плана требовать причину.", "Loading and departure are planned for the same day in the origin warehouse's time zone. Arrival cannot precede departure; actual arrival requires a confirmed departure. ETA is locked after completion. Require a reason for dates later than planned."],
+        baChecksTruck: ["Блокировать двойное назначение трака. Разрешать стык в один день только на одном складе, если рабочее окно покрывает выгрузку и следующую загрузку. Без подтверждённого окна не считать оборот подтверждённым.", "Block overlapping truck assignments. Allow a same-day turnaround only at the same warehouse when the operating window covers unloading and the next loading. Do not mark a turnaround as confirmed without a confirmed window."],
+        baChecksRisk: ["Сохранять фактическое событие или ETA, даже если задержка ставит следующий рейс под риск. Показать предупреждение для следующего рейса. Проверять рабочие окна с учётом календаря и исключений склада.", "Keep the actual event or ETA even if a delay puts the next trip at risk. Flag the affected outbound trip. Check operating windows against the warehouse calendar and exceptions."],
+        baAcceptanceTitle: ["4. Критерии приёмки", "4. Acceptance criteria"],
+        baAcceptTrip: ["Созданный без трака рейс виден в реестре и на графике. После назначения он появляется на строке выбранной машины. Рейс с отсутствующим складом или выездом после прибытия не сохраняется.", "An unassigned trip appears in the register and timeline. Assigning a truck moves it to that truck's row. A trip with a missing warehouse or departure after arrival cannot be saved."],
+        baAcceptTurn: ["Тот же трак и склад с подтверждённым окном дают один стык. Другой склад или наложение блокируют назначение. Поздний ETA сохраняется и помечает следующий выезд как риск.", "The same truck and warehouse with a confirmed window display one turnaround. A different warehouse or an overlap blocks assignment. A late ETA saves and flags the next departure as at risk."],
+        baAcceptActual: ["Если плановое прибытие 30 ноября, а фактическое 1 декабря, план остаётся в ноябре, факт виден 1 декабря и увеличивает декабрьский счётчик опозданий. Рейс без факта не входит в итоги; заведомо более ранняя дата относится к категории «Раньше».", "If planned arrival is November 30 and actual arrival is December 1, the plan remains in November, the actual marker appears on December 1, and December's late count increases. A trip with no actual arrival is excluded; an actual date before plan counts as early."],
+        baAcceptHistory: ["После изменения даты или назначения в истории видны автор, время и значения до и после. Другой пользователь с правом просмотра видит сохранённое изменение после обновления.", "After a date or assignment change, history shows who changed it, when, and the before and after values. Another user with read access sees the saved change after refreshing."],
+        scheduleView: ["Вид графика", "Schedule view"],
+        filters: ["Период и фильтры", "Date range and filters"],
+        previous: ["Предыдущий период", "Previous period"],
+        next: ["Следующий период", "Next period"],
+        period: ["Длина периода", "Date range"],
+        month: ["Месяц", "Month"],
+        sevenDays: ["7 дней", "7 days"],
+        fourteenDays: ["14 дней", "14 days"],
+        twentyEightDays: ["28 дней", "28 days"],
+        route: ["Направление", "Route"],
+        allRoutes: ["Все направления", "All routes"],
+        assignment: ["Назначение", "Assignment"],
+        allAssignments: ["Все назначения", "All assignments"],
+        noTruck: ["Без трака", "No truck"],
+        ownTruck: ["Свой трак", "Company truck"],
+        hiredTruck: ["Наёмный трак", "Hired truck"],
+        timeline: ["Шкала расписания", "Schedule timeline"],
+        legend: ["Условные обозначения", "Legend"],
+        addTrip: ["Добавить рейс", "Add Trip"],
+        tripTable: ["Таблица рейсов", "Trip table"],
+        tripsInPeriod: ["Рейсы за выбранный период", "Trips in selected period"],
+        trip: ["Рейс", "Trip"],
+        loadingDeparture: ["Загрузка и выезд", "Loading & departure"],
+        plannedTrip: ["Плановый интервал", "Planned trip"],
+        plannedArrival: ["Плановое прибытие", "Planned arrival"],
+        etaMarker: ["Прогноз прибытия (ETA)", "Expected arrival (ETA)"],
+        arrival: ["Прибытие", "Arrival"],
+        arrivalUnload: ["Прибытие / выгрузка", "Arrival / unloading"],
+        closeDetails: ["Закрыть детали", "Close trip details"],
+        tripActions: ["Действия с рейсом", "Trip actions"],
+        editTrip: ["Изменение рейса", "Edit trip"],
+        truck: ["Трак", "Truck"],
+        delayReason: ["Причина отклонения", "Reason for delay"],
+        cancel: ["Отмена", "Cancel"],
+        save: ["Сохранить", "Save"],
+        turnaround: ["Оборот в тот же день", "Same-day turnaround"],
+        closeTurnaround: ["Закрыть оборот", "Close turnaround"],
+        newTrip: ["Новый рейс Interstate", "New Interstate Trip"],
+        shipper: ["Отправитель", "Shipper"],
+        consignee: ["Получатель", "Consignee"],
+        unassigned: ["Без назначения", "Unassigned"],
+        carrierOnly: ["Перевозчик подтверждён, трак неизвестен", "Carrier confirmed, truck unknown"],
+        carrier: ["Перевозчик", "Carrier"],
+        saveTrip: ["Сохранить рейс", "Save Trip"],
+        storageUnavailable: ["Локальные записи недоступны. Показаны демонстрационные рейсы.", "Local data is unavailable. Showing demo trips."],
+        company: ["свой", "company"],
+        truckUnknown: ["машина не указана", "truck not specified"],
+        lookingForCarrier: ["Ищем перевозчика", "Looking for a carrier"],
+        truckBusy: ["Трак занят рейсом {trip} ({dates}).", "Truck is assigned to trip {trip} ({dates})."],
+        departureAtRisk: ["Выезд под риском", "Departure at risk"],
+        ownFleet: ["Собственный парк", "Company fleet"],
+        hired: ["Наёмный", "Hired"],
+        awaitingAssignment: ["Ожидают назначения", "Awaiting assignment"],
+        noResults: ["В этом периоде нет рейсов по выбранным фильтрам.", "No trips match the filters for this period."],
+        tripsCount: ["Рейсов", "Trips"],
+        monthSummary: ["Итоги месяца: {month}", "Monthly totals: {month}"],
+        completedTrips: ["Завершено рейсов", "Trips completed"],
+        onTimeArrivals: ["В срок", "On time"],
+        earlyArrivals: ["Раньше", "Early"],
+        lateArrivals: ["С опозданием", "Late"],
+        trucksAssigned: ["Назначено траков", "Trucks assigned"],
+        tripAssignment: ["Рейс / назначение", "Trip / assignment"],
+        truckCarrier: ["Трак / перевозчик", "Truck / carrier"],
+        companyTruckTrip: ["Рейс своего трака", "Company truck trip"],
+        returnTrip: ["Обратный рейс", "Return trip"],
+        otherRoute: ["Другое направление", "Other route"],
+        actualDeparture: ["Фактический выезд", "Actual departure"],
+        departureConfirmed: ["Выезд подтверждён.", "Departure confirmed."],
+        expectedArrival: ["Ожидаемое прибытие", "Expected arrival"],
+        etaSaved: ["Прогноз прибытия сохранён.", "Expected arrival saved."],
+        actualArrival: ["Фактическое прибытие", "Actual arrival"],
+        arrivalRecorded: ["Прибытие отмечено.", "Arrival recorded."],
+        noDate: ["Нет даты", "No date"],
+        lateDays: ["+{days} дн.", "+{days}d"],
+        arrived: ["Прибыл", "Arrived"],
+        inTransit: ["В пути", "In transit"],
+        scheduled: ["Запланирован", "Scheduled"],
+        interstateTrip: ["Рейс Interstate", "Interstate Trip"],
+        tripDates: ["Плановые и оперативные даты", "Planned and operational dates"],
+        milestone: ["Этап", "Milestone"],
+        planned: ["План", "Planned"],
+        expected: ["Ожидается", "Expected"],
+        actual: ["Факт", "Actual"],
+        etaBeforeDeparture: ["Уточните прогноз: он раньше фактического выезда.", "Update the ETA: it is earlier than actual departure."],
+        replaceTruck: ["Заменить трак", "Replace Truck"],
+        assignTruck: ["Назначить трак", "Assign Truck"],
+        editDeparture: ["Исправить выезд", "Edit Departure"],
+        confirmDeparture: ["Подтвердить выезд", "Confirm Departure"],
+        updateEta: ["Обновить ожидаемое прибытие", "Update ETA"],
+        editArrival: ["Исправить прибытие", "Edit Arrival"],
+        recordArrival: ["Отметить прибытие", "Record Arrival"],
+        confirmDepartureFirst: ["Перед отметкой прибытия подтвердите выезд.", "Confirm departure before recording arrival."],
+        saveUnavailable: ["Локальные записи недоступны. Сохранение остановлено.", "Local data is unavailable. Changes were not saved."],
+        tripNotFound: ["Рейс больше не найден.", "Trip no longer found."],
+        truckAssigned: ["Трак назначен.", "Truck assigned."],
+        truckUnassigned: ["Назначение снято.", "Truck unassigned."],
+        invalidDate: ["Укажите корректную дату.", "Enter a valid date."],
+        etaLocked: ["Прибытие уже отмечено. Прогноз больше не меняется.", "Arrival is already recorded. The ETA cannot be changed."],
+        arrivalBeforeDeparture: ["Прибытие не может быть раньше выезда.", "Arrival cannot be before departure."],
+        departureAfterArrival: ["Выезд не может быть позже фактического прибытия.", "Departure cannot be after actual arrival."],
+        reasonRequired: ["Укажите причину отклонения от плана.", "Enter a reason for the delay."],
+        changeSaveFailed: ["Браузер не сохранил изменение. Проверьте локальное хранение.", "The browser could not save the change. Check local storage permissions."],
+        turnaroundRisk: ["Выезд под риском: входящий рейс прибывает позже даты выезда.", "Departure at risk: the inbound trip arrives after the outbound departure date."],
+        arrivalAndUnload: ["Прибытие и выгрузка", "Arrival & unloading"],
+        endpointNamesRequired: ["Укажите отправителя и получателя. До 80 символов в каждом поле.", "Enter a shipper and consignee. Each field can contain up to 80 characters."],
+        dateRangeRequired: ["Укажите даты. Прибытие должно быть в день выезда или позже.", "Enter both dates. Arrival must be on or after the departure date."],
+        carrierRequired: ["Укажите название перевозчика.", "Enter the carrier name."],
+        tripSaveFailed: ["Браузер не сохранил рейс. Проверьте разрешение на локальное хранение.", "The browser could not save the trip. Check local storage permissions."],
+        tripAdded: ["Рейс {trip} добавлен.", "Trip {trip} added."]
+      };
+      const languageKey = "interstate-comparison.language";
+      let language = "ru";
+      try {
+        if (localStorage.getItem(languageKey) === "en") language = "en";
+      } catch {
+        // The switch still works without persistent storage.
+      }
+      function t(key, values = {}) {
+        return translations[key][language === "en" ? 1 : 0].replace(/\{(\w+)\}/g, (_, name) => values[name]);
+      }
+
+      const routes = [
+        ["NY", "CA"], ["CA", "NY"], ["NY", "TX"], ["TX", "NY"], ["NY", "FL"]
+      ].map(([origin, destination]) => ({ id: origin + "-" + destination, origin, destination }));
+      const trucks = [
+        { id: "T01", name: "Truck 01", owner: "own" },
+        { id: "T02", name: "Truck 02", owner: "own" },
+        { id: "X17", name: "Truck X17", owner: "external", carrier: "Pacific Line" }
+      ];
+      const trips = [
+        { id: "NY-101", route_id: "NY-CA", truck_id: "T01" },
+        { id: "NY-102", route_id: "NY-CA", carrier: "Westline", carrier_confirmed: true },
+        { id: "CA-201", route_id: "CA-NY", truck_id: "T02" },
+        { id: "CA-202", route_id: "CA-NY", truck_id: "T01" },
+        { id: "TX-301", route_id: "NY-TX", truck_id: "X17" },
+        { id: "TX-302", route_id: "TX-NY", truck_id: "X17" },
+        { id: "FL-401", route_id: "NY-FL" },
+        { id: "FL-402", route_id: "NY-FL", truck_id: "T02" },
+        { id: "NY-091", route_id: "NY-CA", truck_id: "T01" },
+        { id: "CA-191", route_id: "CA-NY", truck_id: "T01" },
+        { id: "NY-092", route_id: "NY-CA", truck_id: "T02" },
+        { id: "TX-291", route_id: "NY-TX", truck_id: "X17" },
+        { id: "TX-292", route_id: "TX-NY", truck_id: "X17" },
+        { id: "FL-391", route_id: "NY-FL" },
+        { id: "NY-103", route_id: "NY-CA", truck_id: "T01" },
+        { id: "CA-181", route_id: "CA-NY", truck_id: "T01" },
+        { id: "NY-081", route_id: "NY-CA", truck_id: "T01" },
+        { id: "CA-182", route_id: "CA-NY", truck_id: "T01" },
+        { id: "NY-080", route_id: "NY-CA", truck_id: "T01" },
+        { id: "NY-083", route_id: "NY-CA", truck_id: "T02" },
+        { id: "CA-183", route_id: "CA-NY", truck_id: "T02" },
+        { id: "TX-281", route_id: "NY-TX", truck_id: "X17" },
+        { id: "TX-282", route_id: "TX-NY", truck_id: "X17" }
+      ];
+      const calendarStart = "2026-12-14";
+      const demoMonth = "2026-11-01";
+      const dayMs = 86400000;
+      const tz = { timeZone: "UTC" };
+      let shortDate, monthLabel, weekday, detailDate;
+      const utcDay = iso => Date.parse(iso + "T00:00:00Z") / dayMs;
+      const dateAt = offset => new Date((utcDay(calendarStart) + offset) * dayMs);
+      const isoAt = offset => dateAt(offset).toISOString().slice(0, 10);
+      const offsetOf = iso => utcDay(iso) - utcDay(calendarStart);
+      function monthStart(offset, increment = 0) {
+        const date = dateAt(offset);
+        return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + increment, 1) / dayMs - utcDay(calendarStart);
+      }
+
+      const novemberPlan = [
+        ["NY-080", "2026-11-01", "2026-11-05"],
+        ["NY-083", "2026-11-03", "2026-11-07"],
+        ["TX-281", "2026-11-05", "2026-11-08"],
+        ["CA-181", "2026-11-09", "2026-11-13"],
+        ["NY-081", "2026-11-16", "2026-11-20"],
+        ["CA-183", "2026-11-18", "2026-11-22"],
+        ["CA-182", "2026-11-23", "2026-11-27"],
+        ["TX-282", "2026-11-24", "2026-11-27"]
+      ];
+      const demoUpdates = {
+        "NY-080": { actual_departure: "2026-11-01", actual_arrival: "2026-11-05" },
+        "NY-083": { actual_departure: "2026-11-03", actual_arrival: "2026-11-07" },
+        "TX-281": { actual_departure: "2026-11-05", actual_arrival: "2026-11-09",
+          actual_arrival_reason: "Loading completed on time; arrival delayed by road conditions" },
+        "CA-181": { actual_departure: "2026-11-09", actual_arrival: "2026-11-13" },
+        "NY-081": { actual_departure: "2026-11-16", actual_arrival: "2026-11-19" },
+        "CA-183": { actual_departure: "2026-11-18", actual_arrival: "2026-11-21" },
+        "CA-182": { actual_departure: "2026-11-23", actual_arrival: "2026-11-29",
+          actual_arrival_reason: "Weather delay in transit" },
+        "TX-282": { actual_departure: "2026-11-24", actual_arrival: "2026-11-27" }
+      };
+      const tripEvents = [
+        ["NY-101", 0, 4], ["NY-102", 5, 9], ["CA-201", -2, 2], ["CA-202", 8, 12],
+        ["TX-301", 1, 4], ["TX-302", 7, 10], ["FL-401", 6, 9], ["FL-402", 11, 14],
+        ["NY-091", -13, -9], ["CA-191", -9, -5], ["NY-092", -12, -8],
+        ["TX-291", -11, -8], ["TX-292", -5, -2], ["FL-391", -9, -6], ["NY-103", 15, 19]
+      ].flatMap(([tripId, departure, arrival]) => createEvents(tripId, isoAt(departure), isoAt(arrival)))
+        .concat(novemberPlan.flatMap(([tripId, departure, arrival]) => createEvents(tripId, departure, arrival)));
+
+      function createEvents(tripId, departure, arrival) {
+        return [
+          { trip_id: tripId, event_type: "truck_loading", event_date: departure },
+          { trip_id: tripId, event_type: "departure", event_date: departure },
+          { trip_id: tripId, event_type: "arrival", event_date: arrival }
+        ];
+      }
+
+      let routeById = new Map(routes.map(route => [route.id, route]));
+      const truckById = new Map(trucks.map(truck => [truck.id, truck]));
+      const storageKey = "interstate-comparison.trips.v1";
+      const cleanPoint = value => value.trim().replace(/\s+/g, " ");
+      const pointKey = value => cleanPoint(value).normalize("NFC").toLowerCase();
+      const routeLabel = route => route.origin + " → " + route.destination;
+      const dateIsValid = value => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+        Number.isFinite(utcDay(value)) && isoAt(offsetOf(value)) === value;
+      const escapeHtml = value => String(value).replace(/[&<>"']/g, char =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+
+      function projectTrip(trip, events) {
+        const dayOf = type => offsetOf(events.find(event => event.event_type === type).event_date);
+        const loading = dayOf("truck_loading");
+        const departure = dayOf("departure");
+        const arrival = dayOf("arrival");
+        if (loading !== departure || arrival < departure) {
+          throw new Error("Invalid Interstate plan for " + trip.id);
+        }
+        return { ...trip, start: departure, end: arrival, departure, arrival };
+      }
+
+      function projectSchedule(tripRecords, eventRecords, routeIndex) {
+        if (!Array.isArray(tripRecords) || !Array.isArray(eventRecords)) throw new Error("Invalid trip records");
+        const eventsByTrip = new Map(tripRecords.map(trip => [trip.id, []]));
+        if (eventsByTrip.size !== tripRecords.length || eventRecords.length !== tripRecords.length * 3) {
+          throw new Error("Invalid trip or event count");
+        }
+        for (const event of eventRecords) {
+          if (!dateIsValid(event.event_date)) throw new Error("Invalid event date");
+          eventsByTrip.get(event.trip_id).push(event);
+        }
+        return tripRecords.map(trip => {
+          if (!/^[A-Z0-9-]+$/.test(trip.id) || !routeIndex.has(trip.route_id) ||
+              (trip.truck_id && !truckById.has(trip.truck_id)) ||
+              (trip.carrier_confirmed && (typeof trip.carrier !== "string" || !trip.carrier.trim()))) {
+            throw new Error("Invalid trip assignment");
+          }
+          return projectTrip(trip, eventsByTrip.get(trip.id));
+        });
+      }
+
+      const element = id => document.getElementById(id);
+      const chart = element("chart");
+      const panel = element("schedule-panel");
+      const dialog = element("trip-details");
+      const turnaroundDialog = element("turnaround-details");
+      const detailForm = element("detail-action-form");
+      const detailFields = detailForm.elements;
+      const detailActions = element("detail-actions");
+      let detailAction = "";
+      const addDialog = element("add-trip-dialog");
+      const addForm = element("add-trip-form");
+      const fields = addForm.elements;
+      const saveStatus = element("save-status");
+      let saveMessage;
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      let view = tabs.find(tab => tab.getAttribute("aria-selected") === "true").dataset.view;
+      let period = element("window-size").value;
+      let start = offsetOf(demoMonth);
+      let length = period === "month" ? monthStart(start, 1) - start : Number(period);
+      let selectedTrip = "";
+      let dialogTrigger = null;
+      let schedule;
+
+      function readAdditions() {
+        const saved = localStorage.getItem(storageKey);
+        const records = saved === null ? { trips: [], trip_events: [] } : JSON.parse(saved);
+        if (!Array.isArray(records?.trips) || !Array.isArray(records.trip_events) ||
+            (records.routes !== undefined && !Array.isArray(records.routes))) {
+          throw new Error("Invalid saved schedule");
+        }
+        const updates = records.trip_updates ?? {};
+        if (typeof updates !== "object" || Array.isArray(updates)) throw new Error("Invalid trip updates");
+        return { ...records, routes: records.routes ?? [], trip_updates: updates };
+      }
+
+      function projectWithAdditions(records) {
+        const routeIndex = new Map(routes.map(route => [route.id, route]));
+        for (const route of records.routes) {
+          if (!/^LOCAL-\d+$/.test(route.id) || routeIndex.has(route.id) ||
+              ![route.origin, route.destination].every(point => typeof point === "string" && point.trim() && point.length <= 80)) {
+            throw new Error("Invalid saved route");
+          }
+          routeIndex.set(route.id, route);
+        }
+        const plans = projectSchedule([...trips, ...records.trips], [...tripEvents, ...records.trip_events], routeIndex);
+        const schedule = plans.map(trip => {
+          const saved = records.trip_updates[trip.id];
+          const update = saved === undefined ? demoUpdates[trip.id] : saved;
+          if (update === undefined) return trip;
+          if (!update || typeof update !== "object" || Array.isArray(update) ||
+              (update.truck_id != null && !truckById.has(update.truck_id)) ||
+              ["actual_departure", "expected_arrival", "actual_arrival"].some(key =>
+                update[key] !== undefined && !dateIsValid(update[key])) ||
+              (update.actual_arrival && (!update.actual_departure || update.actual_arrival < update.actual_departure))) {
+            throw new Error("Invalid trip update");
+          }
+          return { ...trip, truck_id: update.truck_id === undefined ? trip.truck_id : update.truck_id, operations: update };
+        });
+        return { routeIndex, schedule };
+      }
+
+      try {
+        const saved = projectWithAdditions(readAdditions());
+        routeById = saved.routeIndex;
+        schedule = saved.schedule;
+      } catch {
+        schedule = projectWithAdditions({ routes: [], trips: [], trip_events: [], trip_updates: {} }).schedule;
+        saveMessage = ["storageUnavailable"];
+      }
+
+      function knownPoints(routeIndex) {
+        const points = new Map();
+        for (const { origin, destination } of routeIndex.values()) {
+          for (const point of [origin, destination]) {
+            const key = pointKey(point);
+            if (!points.has(key)) points.set(key, point);
+          }
+        }
+        return points;
+      }
+
+      function updateRouteOptions() {
+        const filter = element("route-filter");
+        const previous = filter.value;
+        filter.replaceChildren(new Option(t("allRoutes"), ""));
+        for (const route of routeById.values()) filter.add(new Option(routeLabel(route), route.id));
+        filter.value = routeById.has(previous) ? previous : "";
+
+        const points = [...knownPoints(routeById).values()].sort((a, b) => a.localeCompare(b, language));
+        element("route-points").replaceChildren(...points.map(point => new Option(point, point)));
+      }
+      const truckLabel = truck => truck.name + " · " + (truck.carrier || t("company"));
+
+      const routeName = trip => routeLabel(routeById.get(trip.route_id));
+      const assignment = trip => truckById.get(trip.truck_id)?.owner || "unassigned";
+      function assignmentLabel(trip) {
+        const truck = truckById.get(trip.truck_id);
+        if (truck) return truckLabel(truck);
+        if (trip.carrier_confirmed) return trip.carrier + " · " + t("truckUnknown");
+        return t("lookingForCarrier");
+      }
+      function dateRange(from, to) {
+        return from === to ? shortDate.format(dateAt(from)) :
+          shortDate.format(dateAt(from)) + " – " + shortDate.format(dateAt(to));
+      }
+      function occupiedDates(trip) {
+        const { actual_departure, expected_arrival, actual_arrival } = trip.operations ?? {};
+        const from = actual_departure ? offsetOf(actual_departure) : trip.departure;
+        const to = actual_arrival || expected_arrival;
+        return { from, to: Math.max(from, to ? offsetOf(to) : trip.arrival) };
+      }
+      function turnaroundAt(inbound, outbound, routeIndex = routeById) {
+        return Boolean(inbound.truck_id && inbound.truck_id === outbound.truck_id &&
+          inbound.end === outbound.start && (inbound.start < inbound.end || outbound.start < outbound.end) &&
+          pointKey(routeIndex.get(inbound.route_id).destination) === pointKey(routeIndex.get(outbound.route_id).origin));
+      }
+      function truckConflict(records, candidate, routeIndex = routeById) {
+        if (!truckById.has(candidate.truck_id)) return "";
+        const { from, to } = occupiedDates(candidate);
+        const handoffDays = new Set();
+        for (const trip of records) {
+          if (trip.id === candidate.id || trip.truck_id !== candidate.truck_id) continue;
+          const occupied = occupiedDates(trip);
+          if (occupied.from > to || occupied.to < from) continue;
+          const day = Math.max(from, occupied.from);
+          const endsAtStitch = (occupied.to === from && from === candidate.start && turnaroundAt(trip, candidate, routeIndex)) ||
+            (to === occupied.from && to === trip.start && turnaroundAt(candidate, trip, routeIndex));
+          if (endsAtStitch && !handoffDays.has(day)) {
+            handoffDays.add(day);
+            continue;
+          }
+          return t("truckBusy", { trip: trip.id, dates: dateRange(occupied.from, occupied.to) });
+        }
+        return "";
+      }
+      function turnaroundRisk(inbound, outbound) {
+        return occupiedDates(inbound).to > occupiedDates(outbound).from;
+      }
+      function onScreen(trip) {
+        return trip.start < start + length && trip.end >= start;
+      }
+      function visibleDay(day) {
+        return day !== null && day >= start && day < start + length;
+      }
+      function actualArrivalDay(trip) {
+        const arrival = trip.operations?.actual_arrival;
+        return arrival ? offsetOf(arrival) : null;
+      }
+      function fleetTripOnScreen(trip) {
+        return onScreen(trip) || visibleDay(actualArrivalDay(trip));
+      }
+      function changedEta(trip) {
+        const { expected_arrival, actual_arrival } = trip.operations ?? {};
+        if (!expected_arrival || actual_arrival) return null;
+        const eta = offsetOf(expected_arrival);
+        return eta === trip.arrival ? null : eta;
+      }
+      function ganttBounds(trip, eta) {
+        return [Math.min(trip.start, eta ?? trip.start), Math.max(trip.end, eta ?? trip.end)];
+      }
+      function getVisibleTrips() {
+        const route = element("route-filter").value;
+        const owner = element("assignment-filter").value;
+        return schedule.filter(trip => {
+          if ((route && trip.route_id !== route) || (owner && assignment(trip) !== owner)) return false;
+          if (view === "trucks") return fleetTripOnScreen(trip);
+          if (view !== "trips") return onScreen(trip);
+          const [first, last] = ganttBounds(trip, actualArrivalDay(trip) ?? changedEta(trip));
+          return first < start + length && last >= start;
+        });
+      }
+      function tripBar(trip, lane, context, joinStart, joinEnd, hasActual) {
+        const left = Math.max(0, trip.start - start);
+        const right = Math.min(length, trip.end - start + 1);
+        if (left >= right) return "";
+        let kind = "fleet";
+        if (!trip.truck_id) kind = "fleet-unassigned";
+        else if (assignment(trip) === "external") kind = "fleet-external";
+        else if (pointKey(routeById.get(trip.route_id).destination) === "ny") kind = "fleet-return";
+        const actual = actualArrivalDay(trip);
+        const label = trip.id + " · " + routeName(trip) + " · " + t("loadingDeparture") + ": " + shortDate.format(dateAt(trip.departure)) +
+          " · " + t("plannedArrival") + ": " + shortDate.format(dateAt(trip.arrival)) +
+          (actual === null ? "" : " · " + t("actualArrival") + ": " + shortDate.format(dateAt(actual)));
+        return `<button type="button" class="mark fleet-bar ${kind}${context ? " context" : ""}${joinStart ? " join-start" : ""}${joinEnd ? " join-end" : ""}${hasActual ? " has-actual-cell" : ""}"
+          style="--from:${left + 1};--to:${right + 1};--lane:${lane};--span:${right - left}"
+          data-trip="${trip.id}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" aria-pressed="${trip.id === selectedTrip}">
+          ${trip.start >= start && !joinStart ? '<span class="endpoint endpoint-start" aria-hidden="true"></span>' : ""}
+          <span class="fleet-label">${escapeHtml(routeName(trip))} · ${trip.id}</span>
+          ${trip.end < start + length && !joinEnd ? '<span class="endpoint endpoint-end" aria-hidden="true"></span>' : ""}
+        </button>`;
+      }
+      const actualArrivalIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+      const actualArrivalLegend = () => `<span class="legend-item"><span class="actual-point" aria-hidden="true">${actualArrivalIcon}</span>${t("actualArrival")}</span>`;
+      function tripGantt(trip, eta) {
+        const actual = actualArrivalDay(trip);
+        const [first, last] = ganttBounds(trip, actual ?? eta);
+        const left = Math.max(first, start);
+        const right = Math.min(last + 1, start + length);
+        const percent = day => (day - left) * 100 / (right - left);
+        const inRange = day => day >= left && day < right;
+        const sameDay = trip.departure === trip.arrival;
+        const arrivalPoint = trip.arrival + (sameDay ? .66 : .5);
+        const label = [trip.id, routeName(trip),
+          t("loadingDeparture") + ": " + shortDate.format(dateAt(trip.departure)),
+          t("plannedArrival") + ": " + shortDate.format(dateAt(trip.arrival))];
+        if (eta !== null) label.push(t("etaMarker") + ": " + shortDate.format(dateAt(eta)));
+        if (actual !== null) label.push(t("actualArrival") + ": " + shortDate.format(dateAt(actual)));
+        const fullLabel = escapeHtml(label.join(" · "));
+        const point = (day, position, kind, icon = "") => day !== null && inRange(day)
+          ? `<span class="trip-gantt-point ${kind}" aria-hidden="true" style="--point:${percent(position)}%">${icon}</span>` : "";
+        const planLeft = Math.max(trip.start, left);
+        const planRight = Math.min(trip.end + 1, right);
+        const band = planLeft < planRight
+          ? `<span class="trip-plan-band" style="--left:${percent(planLeft)}%;--right:${100 - percent(planRight)}%"></span>` : "";
+        let forecast = "";
+        if (eta !== null) {
+          const etaPoint = eta + .5;
+          const early = eta < trip.arrival ? " early" : "";
+          const from = Math.max(left, Math.min(arrivalPoint, etaPoint));
+          const to = Math.min(right, Math.max(arrivalPoint, etaPoint));
+          if (from < to) {
+            forecast = `<span class="eta-line${early}${inRange(trip.arrival) ? " has-plan" : ""}"
+              style="--line-start:${percent(from)}%;--line-end:${100 - percent(to)}%"></span>`;
+          }
+          forecast += point(eta, etaPoint, "eta-point" + early);
+        }
+        return `<button class="trip-gantt" type="button" style="--from:${left - start + 1};--to:${right - start + 1}"
+          data-trip="${trip.id}" aria-label="${fullLabel}" title="${fullLabel}" aria-pressed="${trip.id === selectedTrip}">
+          ${band}${forecast}${point(trip.departure, trip.departure + (sameDay ? .34 : .5), "endpoint endpoint-start")}
+          ${point(trip.arrival, arrivalPoint, "endpoint endpoint-end")}${point(actual, actual + .5, "actual-point", actualArrivalIcon)}
+        </button>`;
+      }
+      function tripStatus(trip) {
+        return trip.operations?.actual_arrival ? "arrived" : trip.operations?.actual_departure ? "inTransit" : "scheduled";
+      }
+      function tripRows(visible, background) {
+        return [...routeById.values()].map(route => {
+          const members = visible.filter(trip => trip.route_id === route.id)
+            .sort((a, b) => a.departure - b.departure);
+          if (!members.length) return "";
+          return `<div class="row group"><div class="label">${escapeHtml(routeLabel(route))}</div><div></div></div>` +
+            members.map(trip => {
+              const eta = changedEta(trip);
+              const status = tripStatus(trip);
+              return `<div class="row trip-row${trip.id === selectedTrip ? " selected" : ""}">
+                <div class="label"><div class="label-main"><button class="trip-name" type="button" data-trip="${trip.id}">${trip.id}</button>
+                <span class="label-sub">${dateRange(trip.departure, trip.arrival)}</span></div>
+                <div class="trip-meta">
+                  <span class="label-sub${trip.truck_id ? "" : " warning"}">${escapeHtml(assignmentLabel(trip))}</span>
+                  ${status === "scheduled" ? "" : `<span class="label-sub trip-meta-item">${t(status)}</span>`}
+                  ${eta === null ? "" : `<span class="label-sub warning trip-meta-item">ETA <time datetime="${isoAt(eta)}">${shortDate.format(dateAt(eta))}</time></span>`}
+                </div></div>
+                <div class="track">${background}${tripGantt(trip, eta)}</div>
+              </div>`;
+            }).join("");
+        }).join("");
+      }
+      const turnaroundIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16m-5-5 5 5-5 5M20 17H4m5-5-5 5 5 5"/></svg>';
+      function turnaroundMarker(inbound, outbound, lane, hasActual) {
+        const risk = turnaroundRisk(inbound, outbound);
+        const label = t("turnaround") + ": " + inbound.id + " → " + outbound.id +
+          " · " + shortDate.format(dateAt(outbound.start)) + (risk ? " · " + t("departureAtRisk") : "");
+        return `<button type="button" class="turnaround-icon turnaround-marker${risk ? " risk" : ""}${hasActual ? " has-actual-cell" : ""}"
+          style="--column:${outbound.start - start + 1};--lane:${lane}" data-inbound="${inbound.id}" data-outbound="${outbound.id}"
+          aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${turnaroundIcon}</button>`;
+      }
+      function fleetArrivalMarkers(byDay, lane, visibleIds) {
+        return [...byDay].map(([day, arrivals]) => `<div class="fleet-actual-cell" style="--column:${day - start + 1};--lane:${lane}">
+          ${arrivals.map(trip => {
+            const label = escapeHtml(trip.id + " · " + t("actualArrival") + ": " + shortDate.format(dateAt(day)));
+            return `<button type="button" class="fleet-actual-button${visibleIds.has(trip.id) ? "" : " context"}" data-trip="${trip.id}"
+              aria-label="${label}" title="${label}"><span class="actual-point" aria-hidden="true">${actualArrivalIcon}</span></button>`;
+          }).join("")}
+        </div>`).join("");
+      }
+      function fleetRow(name, caption, members, background, visibleIds) {
+        const lanes = [];
+        const ordered = members.slice().sort((a, b) => a.start - b.start || a.end - b.end || a.id.localeCompare(b.id));
+        for (const trip of ordered) {
+          const joinLane = lanes.find(lane => {
+            const last = lane.at(-1);
+            return turnaroundAt(last, trip) && !(last.start === last.end && lane.length > 1 &&
+              turnaroundAt(lane.at(-2), last));
+          });
+          const lane = joinLane ?? lanes.find(lane => lane.at(-1).end < trip.start);
+          if (lane) lane.push(trip);
+          else lanes.push([trip]);
+        }
+        const laneHeights = [];
+        const bars = lanes.map((lane, index) => {
+          const arrivals = new Map();
+          let maxInDay = 0;
+          for (const trip of lane) {
+            const day = actualArrivalDay(trip);
+            if (!visibleDay(day)) continue;
+            if (!arrivals.has(day)) arrivals.set(day, []);
+            const list = arrivals.get(day);
+            list.push(trip);
+            maxInDay = Math.max(maxInDay, list.length);
+          }
+          laneHeights.push(36 + 20 * Math.ceil(maxInDay / 2));
+          const number = index + 1;
+          return lane.map((trip, i) => {
+            const prev = lane[i - 1];
+            const next = lane[i + 1];
+            const joinStart = Boolean(prev && turnaroundAt(prev, trip));
+            const joinEnd = Boolean(next && turnaroundAt(trip, next));
+            return tripBar(trip, number, !visibleIds.has(trip.id), joinStart, joinEnd, maxInDay > 0) +
+              (joinStart ? turnaroundMarker(prev, trip, number, maxInDay > 0) : "");
+          }).join("") + fleetArrivalMarkers(arrivals, number, visibleIds);
+        }).join("");
+        const rows = laneHeights.some(height => height > 36)
+          ? ' style="grid-template-rows:' + laneHeights.map(height => height + "px").join(" ") + '"' : "";
+        return `<div class="row${members.some(trip => trip.id === selectedTrip) ? " selected" : ""}">
+          <div class="label"><div class="label-main">${name}</div><div class="label-sub">${caption}</div></div>
+          <div class="track"${rows}>${background}${bars}</div></div>`;
+      }
+      function truckRows(visible, background) {
+        const visibleIds = new Set(visible.map(trip => trip.id));
+        const routeFilter = element("route-filter").value;
+        const ownerFilter = element("assignment-filter").value;
+        const resourceRows = trucks.filter(truck => {
+          if (ownerFilter && truck.owner !== ownerFilter) return false;
+          return !routeFilter || visible.some(trip => trip.truck_id === truck.id);
+        }).map(truck => {
+          // Context occupies the same truck even when its direction is filtered out.
+          const members = schedule.filter(trip => trip.truck_id === truck.id && fleetTripOnScreen(trip));
+          const caption = truck.owner === "own" ? t("ownFleet") : t("hired") + " · " + truck.carrier;
+          return fleetRow(truck.name, caption, members, background, visibleIds);
+        }).join("");
+        const unassigned = visible.filter(trip => !trip.truck_id);
+        return resourceRows + (unassigned.length ? fleetRow(t("noTruck"), t("awaitingAssignment"), unassigned, background, visibleIds) : "");
+      }
+      function renderRegistry(visible) {
+        const rows = visible.slice().sort((a, b) => a.departure - b.departure || a.id.localeCompare(b.id));
+        element("registry-rows").innerHTML = rows.map(trip => `<tr${trip.id === selectedTrip ? ' class="selected"' : ""}>
+          <td><button class="trip-name" type="button" data-trip="${trip.id}">${trip.id}</button></td>
+          <td>${escapeHtml(routeName(trip))}</td>
+          <td><time datetime="${isoAt(trip.departure)}">${shortDate.format(dateAt(trip.departure))}</time></td>
+          <td><time datetime="${isoAt(trip.arrival)}">${shortDate.format(dateAt(trip.arrival))}</time></td>
+          <td class="label-sub${trip.truck_id ? "" : " warning"}">${escapeHtml(assignmentLabel(trip))}</td>
+        </tr>`).join("") || '<tr><td colspan="5" class="empty">' + t("noResults") + '</td></tr>';
+      }
+      function renderReferences() {
+        const rows = (id, entries) => {
+          element(id).innerHTML = entries.map(([name, ...cells]) =>
+            '<tr><th scope="row">' + escapeHtml(name) + '</th>' +
+            cells.map(cell => '<td>' + escapeHtml(cell) + '</td>').join("") + '</tr>').join("");
+        };
+        rows("platform-refs", [
+          ["warehousesReference", "refWarehouseFields", "refWarehouseUse"],
+          ["routesReference", "refRouteFields", "refRouteUse"],
+          ["fleetReference", "refFleetFields", "refFleetUse"],
+          ["carriersReference", "refCarrierFields", "refCarrierUse"],
+          ["planningRules", "refRuleFields", "refRuleUse"],
+          ["warehouseCalendars", "refCalendarFields", "refCalendarUse"],
+          ["movementMilestones", "refMilestoneFields", "refMilestoneUse"]
+        ].map(entry => entry.map(key => t(key))));
+        const routeList = [...routeById.values()];
+        rows("reference-routes", routeList.map(route => [route.id, route.origin, route.destination]));
+        const rolesByPoint = new Map();
+        for (const { origin, destination } of routeList) {
+          for (const [point, role] of [[origin, "shipper"], [destination, "consignee"]]) {
+            const key = pointKey(point);
+            if (!rolesByPoint.has(key)) rolesByPoint.set(key, new Set());
+            rolesByPoint.get(key).add(role);
+          }
+        }
+        const points = [...knownPoints(routeById)].sort((a, b) => a[1].localeCompare(b[1], language));
+        rows("reference-points", points.map(([key, name]) => [
+          name, [...rolesByPoint.get(key)].map(role => t(role)).join(" / ")
+        ]));
+        const carriers = new Map();
+        const addCarrier = (name, truck) => {
+          const key = pointKey(name);
+          if (!carriers.has(key)) carriers.set(key, { name, trucks: [] });
+          if (truck) carriers.get(key).trucks.push(truck);
+        };
+        for (const truck of trucks) if (truck.carrier) addCarrier(truck.carrier, truck.name);
+        for (const trip of schedule) if (trip.carrier_confirmed) addCarrier(trip.carrier);
+        rows("reference-trucks", trucks.map(truck => [
+          truck.id, truck.name, t(truck.owner === "own" ? "company" : "hired"), truck.carrier || "—"
+        ]));
+        rows("reference-carriers", [...carriers.values()].sort((a, b) => a.name.localeCompare(b.name, language))
+          .map(({ name, trucks }) => [name, trucks.join(", ") || t("noIdentifiedTruck")]));
+        element("ba-demo").innerHTML = ["Views", "Trip", "Dates", "Turn", "Month", "Scope"]
+          .map(topic => '<article><h4>' + escapeHtml(t("ba" + topic + "Title")) + '</h4><p>' +
+            escapeHtml(t("ba" + topic + "Body")) + '</p></article>').join("");
+        element("ba-platform").innerHTML = [
+          ["baFieldsTitle", "baFieldsTrip", "baFieldsEvents", "baFieldsChanges"],
+          ["baLinksTitle", "baLinksTrip", "baLinksFleet", "baLinksRules"],
+          ["baChecksTitle", "baChecksRefs", "baChecksDates", "baChecksTruck", "baChecksRisk"],
+          ["baAcceptanceTitle", "baAcceptTrip", "baAcceptTurn", "baAcceptActual", "baAcceptHistory"]
+        ].map(([title, ...items]) => '<article><h4>' + escapeHtml(t(title)) + '</h4><ul>' +
+          items.map(item => '<li>' + escapeHtml(t(item)) + '</li>').join("") + '</ul></article>').join("");
+      }
+      function renderMonthSummary() {
+        const first = monthStart(start);
+        const next = monthStart(start, 1);
+        let onTime = 0, early = 0, late = 0;
+        for (const trip of schedule) {
+          const actual = actualArrivalDay(trip);
+          if (actual === null || actual < first || actual >= next) continue;
+          if (actual === trip.arrival) onTime += 1;
+          else if (actual < trip.arrival) early += 1;
+          else late += 1;
+        }
+        element("month-summary-title").textContent = t("monthSummary", { month: monthLabel.format(dateAt(first)) });
+        element("completed-count").textContent = onTime + early + late;
+        element("on-time-count").textContent = onTime;
+        element("early-count").textContent = early;
+        element("late-count").textContent = late;
+      }
+      function render() {
+        const showReferences = view === "references";
+        const showRegistry = view === "registry";
+        for (const id of ["schedule-filters", "summary", "month-summary", "save-status"]) {
+          element(id).hidden = showReferences;
+        }
+        element("references-panel").hidden = !showReferences;
+        element("registry-panel").hidden = !showRegistry;
+        chart.hidden = showRegistry || showReferences;
+        element("legend").hidden = chart.hidden;
+        if (showReferences) {
+          renderReferences();
+          return;
+        }
+        const visible = getVisibleTrips();
+        const lastDay = start + length - 1;
+        element("period-label").textContent = period === "month"
+          ? monthLabel.format(dateAt(start))
+          : dateRange(start, lastDay) + " " + dateAt(lastDay).getUTCFullYear();
+        const missing = visible.filter(trip => !trip.truck_id).length;
+        const assigned = new Set(visible.map(trip => trip.truck_id).filter(Boolean)).size;
+        element("summary").innerHTML = `<span>${t("tripsCount")}: <b>${visible.length}</b></span><span>${t("noTruck")}: <b>${missing}</b></span><span>${t("trucksAssigned")}: <b>${assigned}</b></span>`;
+        renderMonthSummary();
+        if (showRegistry) {
+          renderRegistry(visible);
+          return;
+        }
+        const dates = Array.from({ length }, (_, i) => dateAt(start + i));
+        const weekend = date => [0, 6].includes(date.getUTCDay()) ? " weekend" : "";
+        const days = dates.map(date => `<div class="day${weekend(date)}"><time datetime="${date.toISOString().slice(0, 10)}">${period === "month" ? date.getUTCDate() : shortDate.format(date)}</time><span>${weekday.format(date)}</span></div>`).join("");
+        const background = dates.map((date, i) => `<span class="day-background${weekend(date)}" aria-hidden="true" style="--index:${i}"></span>`).join("");
+        const rows = view === "trips" ? tripRows(visible, background) : truckRows(visible, background);
+        const label = t(view === "trips" ? "tripAssignment" : "truckCarrier");
+        const empty = '<p class="empty">' + t("noResults") + '</p>';
+        chart.innerHTML = `<div class="grid${period === "month" ? " month" : ""}" style="--days:${length}">
+          <div class="row row-head"><div class="label">${label}</div><div class="days">${days}</div></div>
+          ${rows || empty}</div>`;
+        if (!visible.length && rows) {
+          chart.querySelector(".grid").insertAdjacentHTML("afterbegin", empty);
+        }
+        if (view === "trips") {
+          element("legend").innerHTML = `
+            <span class="legend-item"><span class="swatch trip-plan" aria-hidden="true"></span>${t("plannedTrip")}</span>
+            <span class="legend-item"><span class="endpoint endpoint-start" aria-hidden="true"></span>${t("loadingDeparture")}</span>
+            <span class="legend-item"><span class="endpoint endpoint-end" aria-hidden="true"></span>${t("plannedArrival")}</span>
+            <span class="legend-item"><span class="legend-eta" aria-hidden="true"><span class="eta-point"></span></span>${t("etaMarker")}</span>${actualArrivalLegend()}`;
+          return;
+        }
+        const legends = [["fleet", "companyTruckTrip"], ["fleet-return", "returnTrip"],
+          ["fleet-external", "hiredTruck"], ["fleet-unassigned", "noTruck"]];
+        if (view === "trucks") legends.push(["context", "otherRoute"]);
+        element("legend").innerHTML = legends.map(([kind, label]) =>
+          `<span class="legend-item"><span class="swatch ${kind}" aria-hidden="true"></span>${t(label)}</span>`).join("") +
+          `
+            <span class="legend-item"><span class="endpoint endpoint-start" aria-hidden="true"></span>${t("loadingDeparture")}</span>
+            <span class="legend-item"><span class="endpoint endpoint-end" aria-hidden="true"></span>${t("plannedArrival")}</span>${actualArrivalLegend()}` +
+          (view === "trucks" ? `<span class="legend-item"><span class="turnaround-icon" aria-hidden="true">${turnaroundIcon}</span>${t("turnaround")}</span>` : "");
+      }
+      function selectView(next) {
+        view = next;
+        for (const tab of tabs) {
+          const active = tab.dataset.view === view;
+          tab.setAttribute("aria-selected", String(active));
+          tab.tabIndex = active ? 0 : -1;
+        }
+        panel.setAttribute("aria-labelledby", view + "-tab");
+        chart.scrollTop = 0;
+        render();
+      }
+      for (const tab of tabs) {
+        tab.addEventListener("click", () => selectView(tab.dataset.view));
+        tab.addEventListener("keydown", event => {
+          let next;
+          if (event.key === "Home") next = tabs[0];
+          else if (event.key === "End") next = tabs.at(-1);
+          else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            const direction = event.key === "ArrowLeft" ? -1 : 1;
+            next = tabs[(tabs.indexOf(tab) + direction + tabs.length) % tabs.length];
+          }
+          else return;
+          event.preventDefault();
+          selectView(next.dataset.view);
+          next.focus();
+        });
+      }
+      function updatePeriod(nextStart) {
+        start = period === "month" ? monthStart(nextStart) : nextStart;
+        length = period === "month" ? monthStart(start, 1) - start : Number(period);
+        chart.scrollLeft = 0;
+        render();
+      }
+      function changePeriod(direction) {
+        updatePeriod(period === "month" ? monthStart(start, direction) : start + direction * length);
+      }
+      element("previous-period").addEventListener("click", () => changePeriod(-1));
+      element("next-period").addEventListener("click", () => changePeriod(1));
+      element("window-size").addEventListener("change", event => {
+        period = event.target.value;
+        updatePeriod(start);
+      });
+      for (const id of ["route-filter", "assignment-filter"]) element(id).addEventListener("change", render);
+
+      const dateActions = {
+        actual_departure: ["actualDeparture", "departure", "departureConfirmed"],
+        expected_arrival: ["expectedArrival", "arrival", "etaSaved"],
+        actual_arrival: ["actualArrival", "arrival", "arrivalRecorded"]
+      };
+      const detailFeedback = element("detail-feedback");
+      function showDetailError(message = "") {
+        const error = element("detail-error");
+        error.textContent = message;
+        error.hidden = !message;
+      }
+      function detailCell(value, planned) {
+        if (!value) return '<span aria-label="' + t("noDate") + '">&#8212;</span>';
+        const late = offsetOf(value) - planned;
+        return '<time datetime="' + value + '">' + detailDate.format(dateAt(offsetOf(value))) + '</time>' +
+          (late > 0 ? '<span class="detail-late">' + t("lateDays", { days: late }) + '</span>' : "");
+      }
+      function renderDetail(trip, message = "", focusAction = "") {
+        const data = trip.operations ?? {};
+        const { actual_departure, expected_arrival, actual_arrival } = data;
+        const status = t(tripStatus(trip));
+        const conflict = truckConflict(schedule, trip);
+        element("detail-title").textContent = trip.id + " · " + routeName(trip);
+        element("detail-route").textContent = t("interstateTrip");
+        const reasons = Object.entries(dateActions).map(([key, [label]]) => data[key + "_reason"]
+          ? '<p class="detail-reason"><strong>' + t(label) + ':</strong> ' + escapeHtml(data[key + "_reason"]) + '</p>' : "").join("");
+        element("detail-body").innerHTML = `<p class="detail-assignment"><span><strong>${t("assignment")}:</strong> ${escapeHtml(assignmentLabel(trip))}</span>
+          <span class="detail-status">${status}</span></p>
+          <table class="detail-dates" aria-label="${t("tripDates")}">
+            <thead><tr><th scope="col">${t("milestone")}</th><th scope="col">${t("planned")}</th><th scope="col">${t("expected")}</th><th scope="col">${t("actual")}</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">${t("loadingDeparture")}</th><td>${detailCell(isoAt(trip.departure), trip.departure)}</td>
+                <td>${detailCell()}</td><td>${detailCell(actual_departure, trip.departure)}</td></tr>
+              <tr><th scope="row">${t("arrival")}</th><td>${detailCell(isoAt(trip.arrival), trip.arrival)}</td>
+                <td>${detailCell(expected_arrival, trip.arrival)}</td><td>${detailCell(actual_arrival, trip.arrival)}</td></tr>
+            </tbody>
+          </table>${conflict ? '<p class="detail-reason detail-late">' + escapeHtml(conflict) + '</p>' : ""}
+          ${reasons}${!actual_arrival && expected_arrival && expected_arrival < actual_departure
+            ? '<p class="detail-reason detail-late">' + t("etaBeforeDeparture") + '</p>' : ""}`;
+        detailActions.innerHTML = [
+          ["truck", trip.truck_id ? "replaceTruck" : "assignTruck"],
+          ["actual_departure", actual_departure ? "editDeparture" : "confirmDeparture"],
+          ["expected_arrival", "updateEta", Boolean(actual_arrival)],
+          ["actual_arrival", actual_arrival ? "editArrival" : "recordArrival"]
+        ].map(([key, label, disabled]) => '<button type="button" class="control" data-action="' + key +
+          '" aria-controls="detail-action-form" aria-expanded="false"' + (disabled ? " disabled" : "") + '>' +
+          t(label) + '</button>').join("");
+        detailAction = "";
+        detailForm.hidden = true;
+        detailFeedback.textContent = message;
+        if (focusAction) detailActions.querySelector('[data-action="' + focusAction + '"]').focus();
+      }
+
+      function reasonVisibility(trip) {
+        const planned = isoAt(trip[dateActions[detailAction][1]]);
+        const late = detailFields.date.value > planned;
+        element("detail-reason-field").hidden = !late;
+        detailFields.reason.disabled = !late;
+        detailFields.reason.required = late;
+      }
+      function openDetailAction(trip, action) {
+        detailAction = action;
+        detailForm.reset();
+        detailFeedback.textContent = "";
+        showDetailError();
+        for (const button of detailActions.children) {
+          button.setAttribute("aria-expanded", String(button.dataset.action === action));
+        }
+        const truck = action === "truck";
+        element("detail-truck-field").hidden = !truck;
+        element("detail-date-field").hidden = truck;
+        detailFields.truck.disabled = !truck;
+        detailFields.date.disabled = truck;
+        detailFields.date.required = !truck;
+        const data = trip.operations ?? {};
+        if (truck) {
+          detailFields.truck.value = trip.truck_id ?? "";
+          element("detail-reason-field").hidden = true;
+          detailFields.reason.disabled = true;
+          detailFields.reason.required = false;
+        } else {
+          const [label, plan] = dateActions[action];
+          element("detail-action-label").textContent = t(label);
+          detailFields.date.value = data[action] ?? isoAt(trip[plan]);
+          if (plan === "arrival" && data.actual_departure && detailFields.date.value < data.actual_departure) {
+            detailFields.date.value = data.actual_departure;
+          }
+          detailFields.reason.value = data[action + "_reason"] ?? "";
+          reasonVisibility(trip);
+        }
+        detailForm.hidden = false;
+        if (action === "actual_arrival" && !data.actual_departure) {
+          showDetailError(t("confirmDepartureFirst"));
+        }
+        (truck ? detailFields.truck : detailFields.date).focus();
+      }
+      const activeTrip = () => schedule.find(trip => trip.id === selectedTrip);
+      detailActions.addEventListener("click", event => {
+        const action = event.target.closest("button[data-action]")?.dataset.action;
+        if (action) openDetailAction(activeTrip(), action);
+      });
+      element("detail-cancel").addEventListener("click", () =>
+        renderDetail(activeTrip(), "", detailAction));
+      detailForm.addEventListener("input", () => {
+        if (detailAction !== "truck") reasonVisibility(activeTrip());
+        showDetailError();
+      });
+      detailForm.addEventListener("submit", event => {
+        event.preventDefault();
+        const action = detailAction;
+        let additions;
+        let current;
+        try {
+          additions = readAdditions();
+          current = projectWithAdditions(additions);
+        } catch {
+          showDetailError(t("saveUnavailable"));
+          return;
+        }
+        const trip = current.schedule.find(item => item.id === selectedTrip);
+        if (!trip) {
+          showDetailError(t("tripNotFound"));
+          return;
+        }
+        const data = { ...trip.operations };
+        let message;
+        if (action === "truck") {
+          const truckId = detailFields.truck.value || null;
+          if (truckId && truckId !== trip.truck_id) {
+            const conflict = truckConflict(current.schedule, { ...trip, truck_id: truckId }, current.routeIndex);
+            if (conflict) {
+              showDetailError(conflict);
+              detailFields.truck.focus();
+              return;
+            }
+          }
+          data.truck_id = truckId;
+          message = t(truckId ? "truckAssigned" : "truckUnassigned");
+        } else {
+          const value = detailFields.date.value;
+          const [, plan, confirmation] = dateActions[action];
+          if (!dateIsValid(value)) {
+            showDetailError(t("invalidDate"));
+            return;
+          }
+          if (action === "actual_arrival" && !data.actual_departure) {
+            showDetailError(t("confirmDepartureFirst"));
+            return;
+          }
+          if (action === "expected_arrival" && data.actual_arrival) {
+            showDetailError(t("etaLocked"));
+            return;
+          }
+          const earliest = data.actual_departure ?? isoAt(trip.departure);
+          if (plan === "arrival" && value < earliest) {
+            showDetailError(t("arrivalBeforeDeparture"));
+            return;
+          }
+          if (action === "actual_departure" && data.actual_arrival && value > data.actual_arrival) {
+            showDetailError(t("departureAfterArrival"));
+            return;
+          }
+          const reason = detailFields.reason.value.trim();
+          const late = value > isoAt(trip[plan]);
+          if (late && !reason) {
+            showDetailError(t("reasonRequired"));
+            detailFields.reason.focus();
+            return;
+          }
+          data[action] = value;
+          const reasonKey = action + "_reason";
+          if (late) data[reasonKey] = reason;
+          else delete data[reasonKey];
+          message = t(confirmation);
+        }
+        const next = { ...additions, trip_updates: { ...additions.trip_updates, [trip.id]: data } };
+        let projected;
+        try {
+          projected = projectWithAdditions(next);
+          localStorage.setItem(storageKey, JSON.stringify(next));
+        } catch {
+          showDetailError(t("changeSaveFailed"));
+          return;
+        }
+        routeById = projected.routeIndex;
+        schedule = projected.schedule;
+        updateRouteOptions();
+        render();
+        renderDetail(activeTrip(), message, action);
+      });
+
+      panel.addEventListener("click", event => {
+        const marker = event.target.closest("button[data-inbound]");
+        if (marker) {
+          const inbound = schedule.find(trip => trip.id === marker.dataset.inbound);
+          const outbound = schedule.find(trip => trip.id === marker.dataset.outbound);
+          const warehouse = routeById.get(inbound.route_id).destination;
+          const incoming = inbound.operations ?? {};
+          const outgoing = outbound.operations ?? {};
+          const risk = turnaroundRisk(inbound, outbound);
+          const arrival = incoming.actual_arrival || incoming.expected_arrival;
+          const departure = outgoing.actual_departure;
+          const describe = trip => '<button type="button" class="trip-name" data-trip="' + trip.id + '">' +
+            escapeHtml(trip.id + " · " + routeName(trip)) + '</button>';
+          element("turnaround-date").textContent = detailDate.format(dateAt(outbound.start)) + " · " +
+            warehouse + " · " + truckById.get(inbound.truck_id).name;
+          element("turnaround-body").innerHTML = `${risk
+            ? '<p class="detail-late">' + t("turnaroundRisk") + '</p>'
+            : ""}
+            <dl class="turnaround-legs">
+              <div><dt>${t("arrivalAndUnload")}</dt><dd>${describe(inbound)}</dd></div>
+              <div><dt>${t("loadingDeparture")}</dt><dd>${describe(outbound)}</dd></div>
+              ${arrival ? `<div><dt>${t(incoming.actual_arrival ? "actualArrival" : "expectedArrival")}</dt><dd>${detailCell(arrival, inbound.arrival)}</dd></div>` : ""}
+              ${departure ? `<div><dt>${t("actualDeparture")}</dt><dd>${detailCell(departure, outbound.departure)}</dd></div>` : ""}
+            </dl>`;
+          turnaroundDialog.showModal();
+          return;
+        }
+        const trigger = event.target.closest("button[data-trip]");
+        if (!trigger) return;
+        const trip = schedule.find(item => item.id === trigger.dataset.trip);
+        selectedTrip = trip.id;
+        dialogTrigger = { id: trip.id, isBar: trigger.matches(".fleet-bar, .trip-gantt"),
+          isActual: trigger.classList.contains("fleet-actual-button") };
+        renderDetail(trip);
+        render();
+        dialog.showModal();
+      });
+      turnaroundDialog.addEventListener("click", event => {
+        const trigger = event.target.closest("button[data-trip]");
+        if (!trigger) return;
+        const trip = schedule.find(item => item.id === trigger.dataset.trip);
+        turnaroundDialog.close();
+        selectedTrip = trip.id;
+        dialogTrigger = { id: trip.id, isBar: true };
+        renderDetail(trip);
+        render();
+        dialog.showModal();
+      });
+      dialog.addEventListener("close", () => {
+        if (!dialogTrigger) return;
+        const surface = view === "registry" ? element("registry-panel") : chart;
+        const trigger = Array.from(surface.querySelectorAll("button[data-trip]"))
+          .find(button => button.dataset.trip === dialogTrigger.id &&
+            button.matches(".fleet-bar, .trip-gantt") === dialogTrigger.isBar &&
+            button.classList.contains("fleet-actual-button") === Boolean(dialogTrigger.isActual));
+        (trigger ?? element("assignment-filter")).focus({ preventScroll: true });
+        dialogTrigger = null;
+      });
+
+      function showFormError(message = "") {
+        const error = element("form-error");
+        error.textContent = message;
+        error.hidden = !message;
+      }
+
+      function updateCarrierField() {
+        const show = fields.assignment.value === "carrier";
+        element("carrier-field").hidden = !show;
+        fields.carrier.disabled = !show;
+        fields.carrier.required = show;
+      }
+
+      element("add-trip").addEventListener("click", () => {
+        addForm.reset();
+        const route = routeById.get(element("route-filter").value);
+        fields.origin.value = route?.origin ?? "";
+        fields.destination.value = route?.destination ?? "";
+        fields.departure.value = isoAt(start);
+        fields.arrival.min = fields.departure.value;
+        updateCarrierField();
+        showFormError();
+        addDialog.showModal();
+      });
+      element("cancel-trip").addEventListener("click", () => addDialog.close());
+      fields.departure.addEventListener("input", () => {
+        fields.arrival.min = fields.departure.value;
+      });
+      fields.assignment.addEventListener("change", updateCarrierField);
+      addForm.addEventListener("input", () => showFormError());
+
+      addForm.addEventListener("submit", event => {
+        event.preventDefault();
+        const origin = cleanPoint(fields.origin.value);
+        const destination = cleanPoint(fields.destination.value);
+        const departure = fields.departure.value;
+        const arrival = fields.arrival.value;
+        const truckId = fields.assignment.value;
+        const carrier = fields.carrier.value.trim();
+        const carrierConfirmed = truckId === "carrier";
+        if (!origin || !destination || origin.length > 80 || destination.length > 80) {
+          showFormError(t("endpointNamesRequired"));
+          return;
+        }
+        if (!dateIsValid(departure) || !dateIsValid(arrival) || arrival < departure) {
+          showFormError(t("dateRangeRequired"));
+          return;
+        }
+        if (carrierConfirmed && !carrier) {
+          showFormError(t("carrierRequired"));
+          fields.carrier.focus();
+          return;
+        }
+
+        let additions;
+        let current;
+        try {
+          additions = readAdditions();
+          current = projectWithAdditions(additions);
+        } catch {
+          showFormError(t("saveUnavailable"));
+          return;
+        }
+        const { routeIndex, schedule: currentSchedule } = current;
+        let number = additions.trips.length + 1;
+        let id = "IS-" + String(number).padStart(3, "0");
+        while (currentSchedule.some(trip => trip.id === id)) {
+          number += 1;
+          id = "IS-" + String(number).padStart(3, "0");
+        }
+        const originKey = pointKey(origin);
+        const destinationKey = pointKey(destination);
+        let route = [...routeIndex.values()].find(item =>
+          pointKey(item.origin) === originKey && pointKey(item.destination) === destinationKey);
+        const nextRoutes = [...additions.routes];
+        if (!route) {
+          let routeNumber = nextRoutes.length + 1;
+          while (routeIndex.has("LOCAL-" + routeNumber)) routeNumber += 1;
+          const points = knownPoints(routeIndex);
+          route = {
+            id: "LOCAL-" + routeNumber,
+            origin: points.get(originKey) ?? origin,
+            destination: points.get(destinationKey) ?? destination
+          };
+          nextRoutes.push(route);
+          routeIndex.set(route.id, route);
+        }
+        const trip = { id, route_id: route.id };
+        if (truckById.has(truckId)) trip.truck_id = truckId;
+        if (carrierConfirmed) Object.assign(trip, { carrier, carrier_confirmed: true });
+        const events = createEvents(id, departure, arrival);
+        const row = projectTrip(trip, events);
+        const conflict = truckConflict(currentSchedule, row, routeIndex);
+        if (conflict) {
+          showFormError(conflict);
+          fields.assignment.focus();
+          return;
+        }
+        const next = { ...additions, routes: nextRoutes, trips: [...additions.trips, trip], trip_events: [...additions.trip_events, ...events] };
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(next));
+        } catch {
+          showFormError(t("tripSaveFailed"));
+          return;
+        }
+
+        routeById = routeIndex;
+        schedule = [...currentSchedule, row];
+        updateRouteOptions();
+        selectedTrip = id;
+        const routeFilter = element("route-filter");
+        const assignmentFilter = element("assignment-filter");
+        if (routeFilter.value && routeFilter.value !== route.id) routeFilter.value = "";
+        if (assignmentFilter.value && assignmentFilter.value !== assignment(trip)) assignmentFilter.value = "";
+        if (!onScreen(row)) updatePeriod(row.departure);
+        else render();
+        saveMessage = ["tripAdded", { trip: id }];
+        saveStatus.textContent = t(...saveMessage);
+        addDialog.close();
+        element("registry-rows").querySelector('[data-trip="' + id + '"]')?.focus();
+      });
+      const languageButtons = document.querySelectorAll("[data-language]");
+      function renderLanguage() {
+        const locale = language === "en" ? "en-US" : "ru-RU";
+        shortDate = new Intl.DateTimeFormat(locale, { ...tz, day: "numeric", month: "short" });
+        monthLabel = new Intl.DateTimeFormat(locale, { ...tz, month: "long", year: "numeric" });
+        weekday = new Intl.DateTimeFormat(locale, { ...tz, weekday: "short" });
+        detailDate = new Intl.DateTimeFormat(locale, { ...tz, day: "2-digit", month: "2-digit", year: "numeric" });
+        document.documentElement.lang = language;
+        document.title = t("title");
+        for (const node of document.querySelectorAll("[data-text]")) node.textContent = t(node.dataset.text);
+        for (const node of document.querySelectorAll("[data-label]")) {
+          const label = t(node.dataset.label);
+          node.setAttribute("aria-label", label);
+          if (node.hasAttribute("title")) node.title = label;
+        }
+        for (const button of languageButtons) {
+          button.setAttribute("aria-pressed", String(button.dataset.language === language));
+        }
+        for (const truck of trucks) {
+          const option = fields.assignment.querySelector('option[value="' + truck.id + '"]');
+          if (option) option.textContent = truckLabel(truck);
+          else fields.assignment.add(new Option(truckLabel(truck), truck.id));
+        }
+        detailFields.truck.replaceChildren(new Option(t("noTruck"), ""),
+          ...trucks.map(truck => new Option(truckLabel(truck), truck.id)));
+        updateRouteOptions();
+        saveStatus.textContent = saveMessage ? t(...saveMessage) : "";
+        const { scrollLeft, scrollTop } = chart;
+        render();
+        chart.scrollLeft = scrollLeft;
+        chart.scrollTop = scrollTop;
+      }
+      for (const button of languageButtons) {
+        button.addEventListener("click", () => {
+          if (language === button.dataset.language) return;
+          language = button.dataset.language;
+          try {
+            localStorage.setItem(languageKey, language);
+          } catch {
+            // The current page can still change language.
+          }
+          renderLanguage();
+        });
+      }
+      renderLanguage();
+    })();
+  </script>
+</body>
+</html>
