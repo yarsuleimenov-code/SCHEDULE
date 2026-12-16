@@ -26,6 +26,9 @@
     .shell { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 55px; padding: 8px 26px; color: #fff; background: #232a33; }
     .brand { font-size: 22px; font-weight: 700; }
     .demo { color: #dbe5ef; font-size: 13px; }
+    #user-guide { color:#fff; font-size:13px; text-underline-offset:3px; padding-block:8px; }
+    #user-guide:hover { color:#94eee5; }
+    #user-guide:focus-visible { outline-color:white; }
     .shell-tools { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; justify-content: flex-end; }
     .language-switch { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid #8292a3; border-radius: 5px; }
     .language-switch button { min-width: 34px; min-height: 30px; padding: 2px 5px; border: 0; border-radius: 3px; color: #fff; background: transparent; }
@@ -69,6 +72,7 @@
       .tabs { display:grid; width:100%; grid-template-columns:repeat(2,1fr); }
       .tabs .tab { padding:5px; }
       .shell .demo { display:none; }
+      .shell-tools { column-gap:8px; }
     }
     .filters, .period, .summary, .legend { display: flex; flex-wrap: wrap; align-items: center; }
     .filters { gap: 9px 14px; margin-top: 16px; }
@@ -674,6 +678,7 @@
     <span class="brand">Schedule</span>
     <div class="shell-tools">
       <span class="demo" data-text="demo">Демо-данные</span>
+      <a id="user-guide" href="docs/user-guide.pdf" target="_blank" rel="noopener" hreflang="ru" data-text="userGuide" data-label="guideTitle" title="">Инструкция</a>
       <div class="language-switch" role="group" data-label="language" aria-label="Язык">
         <button type="button" data-language="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
         <button type="button" data-language="ru" lang="ru" aria-label="Русский" aria-pressed="true">RU</button>
@@ -6602,6 +6607,8 @@ K+dVaaEcZ4PQEC4NpbvtJa7u9+zCSfwVB7EvlOI0sbkwMUzfBpEWymdJPbGN8uKPbbqoLUK+1QRFUhBc
         localDup: ["Выберите другую дату или машину для копии.", "Choose another date or vehicle for the copy."],
         language: ["Язык", "Language"],
         demo: ["Демо-данные", "Demo data"],
+        userGuide: ["Инструкция", "User guide"],
+        guideTitle: ["Инструкция пользователя (PDF, новая вкладка)", "User guide (Russian PDF, new tab)"],
         byTruck: ["По тракам", "By Truck"],
         byTrip: ["По рейсам", "By Trip"],
         byBranch: ["По филиалам", "By Branch"],
@@ -7155,6 +7162,10 @@ K+dVaaEcZ4PQEC4NpbvtJa7u9+zCSfwVB7EvlOI0sbkwMUzfBpEWymdJPbGN8uKPbbqoLUK+1QRFUhBc
       for (const button of sectionButtons) {
         const key = button.dataset.section;
         button.onclick = () => selectView(lastView[key] || sections[key][0]);
+      }
+      // Pages serves the same HTML at the site root and in frontend/.
+      if (location.pathname.endsWith("/frontend/schedule-comparison.html")) {
+        element("user-guide").href = "../docs/user-guide.pdf";
       }
       element("notes-open").onclick = () => {
         renderNotes();
