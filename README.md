@@ -1,10 +1,35 @@
-# Schedule Microservice
+# Schedule
 
-## Вывод
+## [Открыть Schedule онлайн](https://yarsuleimenov-code.github.io/SCHEDULE/)
 
-Проект подготовлен как документационная основа для Schedule microservice. Реализация UI/backend не начата.
+Interstate и Local открываются в браузере без установки и скачивания файлов. Это демо: изменения остаются в текущем браузере и не синхронизируются между пользователями. Данные локального HTML не переносятся на сайт автоматически.
 
-Главный принцип:
+## Schedule: Interstate и Local
+
+Для работы офлайн откройте [frontend/schedule-comparison.html](frontend/schedule-comparison.html) из локальной копии проекта. Переключатель RU/EN и BA Notes (ⓘ) находятся в шапке. GitHub Pages собирает главную страницу из этого же HTML при обновлении ветки `main`.
+
+**Руководство пользователя:** [читать с иллюстрациями](docs/user-guide.md) · [версия для печати (PDF)](docs/user-guide.pdf)
+
+| Раздел | Что проверить |
+|---|---|
+| Interstate | По тракам, рейсам и филиалам, реестр. Создание, копирование и серии, назначение, ETA, факт и отклонения |
+| Local | План по машинам и зонам, поиск по ZIP и городу, карта обслуживания и цикл Interstate |
+| Транспорт | Автопарк на дату, история VIN, замены, подрядчики и условия FTL/LTL |
+| Настройки | Календарь складов, исключения, нормативы маршрутов и филиалы |
+
+**Быстрая проверка на исходных данных:** откройте «Показатели» за ноябрь 2026. Завершено 8 рейсов: 4 в срок, 2 раньше и 2 с опозданием. Перейдите в декабрь → «По филиалам». За 5 декабря у CA две операции: прибытие NY-091 и отправление CA-191 на Truck 01.
+
+- [Сценарий показа на 5–7 минут](docs/business-demo-script.md)
+- [ТЗ для разработчиков платформы и критерии приёмки](docs/platform-schedule-spec.md)
+- [Проверки Interstate и ручная приёмка](docs/uat-checklist.md)
+
+Для автоматической проверки Interstate выполните `node tools/smoke_test_interstate.js` из корня проекта. Только для теста нужны Node.js, установленный Google Chrome и пакет `playwright` (при необходимости `npm install --no-save --package-lock=false playwright`). Тест открывает локальный HTML в отдельном профиле и не меняет ваши данные.
+
+Демо использует встроенные примеры и изменения в `localStorage` текущего браузера. Для повторяемого показа используйте отдельный чистый профиль. Удаление данных браузера может уничтожить локальные изменения. Синхронизации с другими пользователями или SQLite нет.
+
+## Модель Schedule
+
+Целевая модель сервиса:
 
 ```text
 routes / trips / trip_events / zones / schedule_rules / holidays / audit_log
@@ -13,36 +38,16 @@ routes / trips / trip_events / zones / schedule_rules / holidays / audit_log
 
 Горизонтальный календарь из `Schedule.xlsx` используется только как discovery-артефакт и пример текущего процесса. Источником данных будущего сервиса должны быть нормализованные события `trip_events`.
 
-## Цель
+В автономном Interstate события задают план, а назначения, ETA, факты и календарные правила дополняют его. Все представления вычисляются из данных, не из ячеек. Погрузка и выезд происходят в один день. Это отдельный сценарий от генератора NJ1 → CA1.
 
-Заменить ручное ведение горизонтального schedule в Google Sheets на микросервис, который:
+## Компоненты репозитория
 
-- генерирует график отправок на 3 месяца;
-- хранит рейсы и события в нормализованной модели;
-- учитывает маршруты, зоны, правила и federal holidays;
-- поддерживает controlled manual overrides;
-- готовит данные для API, CRM, калькулятора и операционных отчетов.
-
-## Scope текущего этапа
-
-Входит:
-
-- фиксация бизнес-правил;
-- фиксация data model;
-- фиксация API contract;
-- тестовые сценарии;
-- UAT checklist;
-- known limitations;
-- целевая структура проекта.
-
-Не входит:
-
-- UI;
-- backend;
-- schedule engine implementation;
-- база данных;
-- интеграции;
-- импорт текущего Excel как production storage.
+| Путь | Назначение |
+|---|---|
+| [frontend/schedule-comparison.html](frontend/schedule-comparison.html) | Действующий демо-прототип Interstate, включая встроенные CSS и JavaScript |
+| [frontend/index.html](frontend/index.html) | Ранний Schedule MVP: генерация на три месяца, журнал изменений и обмен JSON |
+| `mock-data/`, `frontend/js/`, `tools/` | Данные, модули и проверки раннего MVP. Встроенный код Interstate проверяет только `tools/smoke_test_interstate.js` |
+| `backend/` | Отдельная техническая основа API на Node.js и SQLite. Подключение к Interstate отложено |
 
 ## Исходные артефакты
 
@@ -65,62 +70,9 @@ routes / trips / trip_events / zones / schedule_rules / holidays / audit_log
 - [UAT Checklist](docs/uat-checklist.md)
 - [Known Limitations](docs/known-limitations.md)
 
-## Рекомендуемая структура после подтверждения
+## Ранние этапы Schedule
 
-```text
-schedule-service/
-  README.md
-  AGENTS.md
-  docs/
-    data-model.md
-    business-rules.md
-    api-contract.md
-    test-scenarios.md
-    uat-checklist.md
-    known-limitations.md
-  mock-data/
-    routes.json
-    zones.json
-    schedule_rules.json
-    holidays.json
-    trips.json
-    trip_events.json
-    audit_log.json
-  backend/
-    src/
-      routes/
-      controllers/
-      services/
-      models/
-      validators/
-      migrations/
-    tests/
-  frontend/
-    index.html
-    css/
-    js/
-  tools/
-    generate_mock_schedule.js
-    validate_schedule_data.js
-    export_schedule_json.js
-```
-
-На текущем этапе созданы только документы. Каталоги `mock-data`, `backend`, `frontend`, `tools` создавать после подтверждения плана.
-
-## Минимальный готовый результат Phase 0
-
-Phase 0 считается готовой, если:
-
-- подтвержден route `NJ1_CA1`;
-- подтвержден список зон;
-- правила расписания переведены из текста в параметры;
-- определены спорные места pickup/delivery windows;
-- согласованы поля сущностей;
-- утверждены тестовые сценарии и UAT checklist.
-
-## Рекомендуемый следующий шаг
-
-Подтвердить документы и спорные бизнес-правила из [Business Rules](docs/business-rules.md), затем переходить к mock-data и функциональному wireframe.
+Далее описаны исходный MVP и backend. Эти команды не нужны для запуска Interstate.
 
 ## Phase 1 Functional Wireframe
 
@@ -151,34 +103,7 @@ Phase 0 считается готовой, если:
 node tools/validate_schedule_data.js
 ```
 
-## Business Demo MVP
-
-Status: active demo priority.
-
-Demo mode:
-
-- frontend runs from `frontend/index.html`;
-- data is stored in `localStorage`;
-- seed data comes from mock data;
-- default route is `NJ1 -> CA1`;
-- schedule generation period is 3 months;
-- Calendar/Gantt View is generated from `trip_events`;
-- backend/API mode is intentionally paused for business demo.
-
-Business demo flow:
-
-1. Open `frontend/index.html`.
-2. Click `Generate 3-Month Schedule`.
-3. Review Calendar View and legend.
-4. Open any trip.
-5. Change event date/status/zone/notes with an override reason.
-6. Open `Change History`.
-7. Export JSON with `Export Demo JSON` or `Export / Import`.
-
-Demo documents:
-
-- [Business Demo Script](docs/business-demo-script.md)
-- [MVP Scope](docs/mvp-scope.md)
+[Границы раннего MVP](docs/mvp-scope.md). Генерация, Change History и Export / Import относятся к `frontend/index.html`, а не к сценарию Interstate.
 
 ## Phase 1.1 Stabilization Before Backend
 

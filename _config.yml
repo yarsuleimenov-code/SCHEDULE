@@ -1,0 +1,8 @@
+exclude:
+  - backend
+  - tools
+  - mock-data
+  - Schedule.xlsx
+  - SCHEDULE_MICROSERVICE_PROJECT.md
+  - AGENTS.md
+  - README.md
